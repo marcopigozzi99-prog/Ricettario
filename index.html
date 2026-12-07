@@ -1510,9 +1510,10 @@ var DATA = JSON.parse(document.getElementById('data').textContent);
 var CHAPTERS = DATA.chapters;
 
 /* ---------- versione app ---------- */
-var APP_VERSION = '2.0.2';
+var APP_VERSION = '2.1.0';
 var COPYRIGHT_NOTE = '\u00a9 Marco Pigozzi \u2013 versione web del libro \u2018Il nostro ricettario\u2019 (testi e immagini realizzati con l\u2019ausilio dell\u2019IA)';
 var VERSION_LOG = [
+  {v:'2.1.0', note:'La dispensa ora ha due parti: \u201cComprato di recente\u201d, con la data della spesa, e \u201cSempre in casa\u201d. I prodotti comprati non compaiono nella lista della spesa; i freschi dopo 7 giorni ti chiedono se ci sono ancora. Jarvis pu\u00f2 aggiungerli da solo leggendo la foto dello scontrino. In \u201cSvuota il frigo\u201d un tasto sceglie da solo quello che hai comprato.'},
   {v:'2.0.2', note:'In fondo alla pagina Io e in \u201cPrivacy e dati\u201d trovi la nota sui diritti: l\u2019app \u00e8 la versione web del libro \u201cIl nostro ricettario\u201d di Marco Pigozzi, con testi e immagini realizzati con l\u2019ausilio dell\u2019IA. Le \u201cCr\u00eapes base 1-2-3\u201d si chiamano ora \u201cCr\u00eapes dolci e salate\u201d: preferiti, piano e note restano al loro posto. Entrare in una famiglia \u00e8 ora pi\u00f9 sicuro: serve il codice invito valido.'},
   {v:'2.0.1', note:'Otto nuovi hamburger di carne (318 ricette in totale): di tacchino, di tacchino e zucchine, di pollo e ricotta, di scottona con cipolla caramellata, cheeseburger con pancetta croccante, di vitello alle erbe, alla pizzaiola e di agnello con yogurt e menta. Piano settimanale: i tasti \u201cUsciamo a mangiare fuori\u201d e \u201cSgarro\u201d sono ora disponibili sia a pranzo sia a cena, e le note libere si vedono come semplice testo, senza icona. Nelle Impostazioni trovi \u201cSchermo sempre acceso\u201d. Da Io puoi anche \u201cImportare da Instagram\u201d: incolli il testo di un post e l\u2019app riconosce titolo, ingredienti e passaggi, che controlli prima di salvare. Novit\u00e0: il \u201cCollegamento a Claude\u201d (in Io). Dalla chat di Claude, con il tuo abbonamento, mandi all\u2019app ricette lette da testi, screenshot o link di siti: le trovi in Home e le salvi dopo averle riviste.'},
   {v:'2.0.0', note:'Nuova versione ufficiale: rebranding \u201cCucina serale\u201d con logo “tavola apparecchiata”, titoli in Cormorant, sfumature che cambiano con la stagione e tema scuro o avorio. Barra in basso (Ricette, Piano, Spesa, Frigo, Io), nuova home con la card \u201cStasera\u201d (il piatto del piano di oggi o un\u2019idea di stagione), dado animato per \u201cSorprendimi\u201d che chiede se vuoi un primo o un secondo (il secondo arriva con un contorno in accompagnamento), copertine per ogni capitolo, icone nuove al posto delle emoji, illustrazioni per le ricette senza foto e nuova schermata iniziale animata. Nuova pagina \u201cIo\u201d con i Preferiti, le tue ricette, il quaderno e le impostazioni. Nuova sezione \u201cAccount e Famiglia\u201d: accedi con email e password, crea la famiglia o entra con un codice invito e condividi tra pi\u00f9 telefoni il piano settimanale, la lista della spesa, i preferiti, la dispensa, il quaderno e le note. Aspetto scuro, chiaro o automatico (segue il telefono), giro di benvenuto alla prima apertura e pagina Privacy con la possibilità di eliminare il tuo account e i tuoi dati. Slogan: Cosa mangiamo stasera?'},
@@ -2522,11 +2523,38 @@ function loadDispensa(){
   }
 }
 function saveDispensa(){ lsSet(LS_DISPENSA, JSON.stringify(dispensa)); }
+/* Valori della dispensa:
+   true                       = sempre in casa (dispensa fissa)
+   {n:'latte', d:'AAAA-MM-GG', f:1}  = comprato di recente (n nome, d data della spesa, f 1 se fresco)
+   I freschi dopo FRESH_DAYS giorni non contano più come "in casa" e la dispensa chiede se ci sono ancora. */
+var FRESH_DAYS = 7;
+function dispDays(v){ var t = Date.parse((v && v.d) || ''); return isNaN(t) ? 0 : Math.floor((Date.now() - t) / 864e5); }
+function dispIsBought(v){ return !!v && typeof v === 'object'; }
+function dispIsStale(v){ return dispIsBought(v) && !!v.f && dispDays(v) >= FRESH_DAYS; }
+function pantryOn(v){ return !!v && !dispIsStale(v); }
 function isPantryStaple(rest){
-  return !!dispensa[normalize(canonicalIngredientName(rest))] || !!dispensa[normalize(bareIngredientName(rest))] || !!dispensa[normalize(rest)];
+  return pantryOn(dispensa[normalize(canonicalIngredientName(rest))]) || pantryOn(dispensa[normalize(bareIngredientName(rest))]) || pantryOn(dispensa[normalize(rest)]);
 }
+/* aggiunge prodotti comprati: [{n:'latte', f:1}], data AAAA-MM-GG. Le voci "sempre in casa" restano come sono. */
+function addBoughtToDispensa(list, day){
+  var n = 0;
+  (list || []).forEach(function(x){
+    var name = String((x && (x.n || x.nome)) || '').trim().toLowerCase().slice(0, 50);
+    if(!name) return;
+    var k = normalize(canonicalIngredientName(name));
+    if(!k || dispensa[k] === true) return;
+    dispensa[k] = {n:name, d:day, f:(x.f || x.fresco) ? 1 : 0}; n++;
+  });
+  if(n) saveDispensa();
+  return n;
+}
+window.dispensaAncora = function(key){
+  var v = dispensa[key]; if(!dispIsBought(v)) return;
+  v.d = new Date().toISOString().slice(0, 10); saveDispensa(); render();
+};
+window.dispensaFinito = function(key){ delete dispensa[key]; saveDispensa(); render(); };
 window.toggleDispensa = function(key){
-  if(dispensa[key]) delete dispensa[key]; else dispensa[key] = true;
+  if(dispensa[key] === true) delete dispensa[key]; else dispensa[key] = true;
   saveDispensa();
   render();
 };
@@ -2674,6 +2702,9 @@ function parseHash(){
   }
   if(parts[0] === 'novita'){
     return {view:'novita'};
+  }
+  if(parts[0] === 'dispensa' && parts[1] === 'aggiungi' && parts[2]){
+    return {view:'dispensaadd', data:parts.slice(2).join('/')};
   }
   if(parts[0] === 'dispensa'){
     return {view:'dispensa'};
@@ -3225,7 +3256,7 @@ function renderIo(){
       ioRow('note', 'Quaderno delle idee', 'Appunti per le ricette da provare', '#/quaderno')+
     '</div>'+
     '<div class="io-list">'+
-      ioRow('jar', 'Dispensa fissa', 'Ingredienti sempre in casa', '#/dispensa')+
+      ioRow('jar', 'Dispensa', 'Comprato di recente e sempre in casa', '#/dispensa')+
       ioRow('list', 'Lista base della spesa', 'Le tre zone, da spuntare', '#/lista-base')+
     '</div>'+
     '<div class="io-list">'+
@@ -3333,7 +3364,7 @@ function renderImpostazioni(){
     '</div>';
 
   html += '<button class="settings-row" onclick="nav(\'#/dispensa\')">'+
-    '<div class="sr-main"><div class="sr-t">Dispensa fissa</div><div class="sr-d">Ingredienti sempre disponibili, esclusi dalla lista della spesa</div></div>'+
+    '<div class="sr-main"><div class="sr-t">Dispensa</div><div class="sr-d">Comprato di recente e sempre in casa, esclusi dalla lista della spesa</div></div>'+
     '<span class="toc-arrow">&#8250;</span></button>';
 
   html += '<div class="week-label">Dati su questo telefono</div>';
@@ -3799,21 +3830,59 @@ function renderSpesa(){
   return html;
 }
 
+/* #/dispensa/aggiungi/<json>: prodotti mandati da Jarvis dopo la foto dello scontrino */
+function handleDispensaAdd(data){
+  var o = null;
+  try{ o = JSON.parse(decodeURIComponent(data)); }catch(e){ o = null; }
+  var day = (o && /^\d{4}-\d{2}-\d{2}$/.test(o.d || '')) ? o.d : new Date().toISOString().slice(0, 10);
+  var n = o && Array.isArray(o.p) ? addBoughtToDispensa(o.p.slice(0, 80), day) : 0;
+  dispensaMsg = n ? (n === 1 ? 'Aggiunto 1 prodotto alla dispensa.' : 'Aggiunti ' + n + ' prodotti alla dispensa.') : 'Nessun prodotto nuovo da aggiungere.';
+  location.replace('#/dispensa');
+}
+var dispensaMsg = '';
+function fmtDispDay(d){
+  var t = Date.parse(d || ''); if(isNaN(t)) return '';
+  var g = dispDays({d:d});
+  if(g <= 0) return 'oggi';
+  if(g === 1) return 'ieri';
+  return new Date(t).toLocaleDateString('it-IT', {day:'numeric', month:'short'});
+}
 function renderDispensa(){
-  var html = topbar({back:'#/spesa', title:'Dispensa fissa'});
-  html += '<div class="chero" style="padding-bottom:2px;"><h1>Cosa avete sempre</h1></div>';
+  var html = topbar({back:'#/spesa', title:'Dispensa'});
+  html += '<div class="chero" style="padding-bottom:2px;"><h1>Cosa c\u2019\u00e8 in casa</h1></div>';
+  if(dispensaMsg){ html += '<div class="formnote" role="status"><b>'+esc(dispensaMsg)+'</b></div>'; dispensaMsg = ''; }
+  var bought = Object.keys(dispensa).filter(function(k){ return dispIsBought(dispensa[k]); })
+    .sort(function(a,b){ return String(dispensa[b].d).localeCompare(String(dispensa[a].d)) || a.localeCompare(b); });
+  html += '<div class="week-label">Comprato di recente</div>';
+  if(!bought.length){
+    html += '<div class="formnote">Qui finiscono i prodotti della spesa: fai la foto dello scontrino a Jarvis, oppure aggiungili qui sotto. Non compaiono nella lista della spesa finch\u00e9 ci sono.</div>';
+  } else {
+    html += '<div class="formnote">Non compaiono nella lista della spesa. I freschi dopo '+FRESH_DAYS+' giorni ti chiedono se ci sono ancora.</div>';
+    if(bought.some(function(k){ return !dispIsStale(dispensa[k]); })){
+      html += '<div class="form-wrap" style="padding-top:0;padding-bottom:6px;"><button class="btn-ghost" style="margin-top:0;" onclick="svuotaDaDispensa()">Cosa cucino con quello che ho</button></div>';
+    }
+    html += bought.map(function(k){
+      var v = dispensa[k], stale = dispIsStale(v);
+      var meta = (v.f ? 'fresco \u00b7 ' : '') + 'comprato ' + (dispDays(v) <= 1 ? '' : 'il ') + fmtDispDay(v.d);
+      return '<div class="ing-item" style="padding:9px 20px;align-items:center;gap:10px;">'+
+        '<span class="txt" style="flex:1;">'+esc(v.n || k)+'<br><small style="opacity:.7;">'+esc(stale ? 'ce l\u2019hai ancora?' : meta)+'</small></span>'+
+        (stale ? '<button class="btn-ghost" style="margin:0;width:auto;padding:6px 10px;" onclick="dispensaAncora(\''+jsq(k)+'\')">C\u2019\u00e8 ancora</button>' : '')+
+        '<button class="btn-ghost" style="margin:0;width:auto;padding:6px 10px;" onclick="dispensaFinito(\''+jsq(k)+'\')" aria-label="Finito: togli '+esc(v.n || k)+'">Finito</button></div>';
+    }).join('');
+  }
+  html += '<div class="week-label" style="margin-top:14px;">Sempre in casa</div>';
   html += '<div class="formnote">Gli ingredienti spuntati qui non compariranno mai nella lista della spesa, anche se una ricetta li richiede.</div>';
   html += '<form class="form-wrap" style="padding-bottom:8px;" onsubmit="return addDispensaCustom(event)">'+
     '<div class="field" style="margin-bottom:8px;"><input type="text" id="dispensaNew" placeholder="Aggiungi un ingrediente (es. zucchero)"></div>'+
     '<button type="submit" class="btn-ghost" style="margin-top:0;">Aggiungi</button></form>';
   var names = collectAllIngredientNames();
   var extra = Object.keys(dispensa).filter(function(k){
-    return !names.some(function(n){ return normalize(n) === k; });
+    return dispensa[k] === true && !names.some(function(n){ return normalize(n) === k; });
   });
   html += '<div class="week-label">Dagli ingredienti del libro</div>';
   html += names.map(function(n){
     var k = normalize(n);
-    var on = !!dispensa[k];
+    var on = dispensa[k] === true;
     return '<div class="ing-item '+(on?'done':'')+'" onclick="toggleDispensa(\''+jsq(k)+'\')" style="padding:9px 20px;">'+
       '<span class="box">'+(on?'&#10003;':'')+'</span><span class="txt">'+esc(n)+'</span></div>';
   }).join('');
@@ -4206,6 +4275,22 @@ window.toggleSvuotaIngredient = function(k){
   if(svuotaFrigoSelected[k]) delete svuotaFrigoSelected[k]; else svuotaFrigoSelected[k] = true;
   render();
 };
+/* famiglie di "Svuota il frigo" che corrispondono ai prodotti comprati (non scaduti) */
+function svuotaKeysDaDispensa(){
+  var fams = collectPerishableNames(), out = {};
+  Object.keys(dispensa).forEach(function(k){
+    var v = dispensa[k];
+    if(!dispIsBought(v) || dispIsStale(v)) return;
+    FRIDGE_FAMILIES.forEach(function(fam){
+      if(fams.indexOf(fam[0]) >= 0 && fridgeFamilyMatches(fam, v.n || k)) out[normalize(fam[0])] = true;
+    });
+  });
+  return out;
+}
+window.svuotaDaDispensa = function(){
+  svuotaFrigoSelected = svuotaKeysDaDispensa();
+  if(location.hash === '#/svuota-frigo') render(); else nav('#/svuota-frigo');
+};
 window.clearSvuotaFrigo = function(){
   svuotaFrigoSelected = {};
   render();
@@ -4236,6 +4321,9 @@ function renderSvuotaFrigo(){
     '<input type="text" placeholder="Filtra gli ingredienti\u2026" oninput="onSvuotaFilter(this.value)"></div></div>';
   if(selectedKeys.length){
     html += '<div class="form-wrap" style="padding-bottom:0;padding-top:0;"><button class="btn-ghost" style="margin-top:0;" onclick="clearSvuotaFrigo()">Deseleziona tutto ('+selectedKeys.length+')</button></div>';
+  }
+  if(!selectedKeys.length && Object.keys(svuotaKeysDaDispensa()).length){
+    html += '<div class="form-wrap" style="padding-bottom:0;padding-top:0;"><button class="btn-ghost" style="margin-top:0;" onclick="svuotaDaDispensa()">Usa quello che hai comprato</button></div>';
   }
   html += '<div id="svuotaChips" class="chips-row">'+svuotaChipsHtml()+'</div>';
   if(selectedKeys.length){
@@ -4380,6 +4468,13 @@ function render(){
     try{ history.replaceState(null, '', location.pathname + location.search + '#/'); }catch(e){}
     render();
     openDice();
+    return;
+  }
+  if(route.view === 'dispensaadd'){
+    /* prima scarico la dispensa della famiglia, così non sovrascrivo le modifiche dell'altro telefono */
+    var go = function(){ handleDispensaAdd(route.data); };
+    appEl.innerHTML = '<div class="empty">Aggiungo i prodotti alla dispensa\u2026</div>';
+    if(typeof syncActive === 'function' && syncActive()) syncPull(false).then(go, go); else go();
     return;
   }
   document.documentElement.setAttribute('data-season', currentSeasonCode());
