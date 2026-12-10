@@ -1510,9 +1510,10 @@ var DATA = JSON.parse(document.getElementById('data').textContent);
 var CHAPTERS = DATA.chapters;
 
 /* ---------- versione app ---------- */
-var APP_VERSION = '2.1.0';
+var APP_VERSION = '2.2.0';
 var COPYRIGHT_NOTE = '\u00a9 Marco Pigozzi \u2013 versione web del libro \u2018Il nostro ricettario\u2019 (testi e immagini realizzati con l\u2019ausilio dell\u2019IA)';
 var VERSION_LOG = [
+  {v:'2.2.0', note:'Dispensa pi\u00f9 sensata: le varianti dello stesso prodotto sono una voce sola (acqua fredda, calda o tiepida \u00e8 sempre acqua; sale grosso e fino \u00e8 sale; olio evo \u00e8 olio extravergine d\u2019oliva; zucchina e zucchine sono la stessa cosa). L\u2019acqua non compare mai nella lista della spesa. La lista \u201cSempre in casa\u201d \u00e8 divisa per reparti e si pu\u00f2 cercare. I prodotti che Jarvis legge dallo scontrino (es. \u201czucchine bio\u201d, \u201colio evo 1l\u201d) vengono riconosciuti come gli ingredienti delle ricette.'},
   {v:'2.1.0', note:'La dispensa ora ha due parti: \u201cComprato di recente\u201d, con la data della spesa, e \u201cSempre in casa\u201d. I prodotti comprati non compaiono nella lista della spesa; i freschi dopo 7 giorni ti chiedono se ci sono ancora. Jarvis pu\u00f2 aggiungerli da solo leggendo la foto dello scontrino. In \u201cSvuota il frigo\u201d un tasto sceglie da solo quello che hai comprato.'},
   {v:'2.0.2', note:'In fondo alla pagina Io e in \u201cPrivacy e dati\u201d trovi la nota sui diritti: l\u2019app \u00e8 la versione web del libro \u201cIl nostro ricettario\u201d di Marco Pigozzi, con testi e immagini realizzati con l\u2019ausilio dell\u2019IA. Le \u201cCr\u00eapes base 1-2-3\u201d si chiamano ora \u201cCr\u00eapes dolci e salate\u201d: preferiti, piano e note restano al loro posto. Entrare in una famiglia \u00e8 ora pi\u00f9 sicuro: serve il codice invito valido.'},
   {v:'2.0.1', note:'Otto nuovi hamburger di carne (318 ricette in totale): di tacchino, di tacchino e zucchine, di pollo e ricotta, di scottona con cipolla caramellata, cheeseburger con pancetta croccante, di vitello alle erbe, alla pizzaiola e di agnello con yogurt e menta. Piano settimanale: i tasti \u201cUsciamo a mangiare fuori\u201d e \u201cSgarro\u201d sono ora disponibili sia a pranzo sia a cena, e le note libere si vedono come semplice testo, senza icona. Nelle Impostazioni trovi \u201cSchermo sempre acceso\u201d. Da Io puoi anche \u201cImportare da Instagram\u201d: incolli il testo di un post e l\u2019app riconosce titolo, ingredienti e passaggi, che controlli prima di salvare. Novit\u00e0: il \u201cCollegamento a Claude\u201d (in Io). Dalla chat di Claude, con il tuo abbonamento, mandi all\u2019app ricette lette da testi, screenshot o link di siti: le trovi in Home e le salvi dopo averle riviste.'},
@@ -2460,43 +2461,158 @@ function bareIngredientName(rest){
   }
   return t;
 }
-/* Sinonimi noti: variante scritta -> nome canonico, per evitare doppioni in
-   dispensa, svuota-il-frigo e categorizzazione (es. "mozzarella" e "mozzarelle"
-   sono lo stesso prodotto, non due voci diverse). Le chiavi sono già passate
-   da bareIngredientName + normalize(). */
-var INGREDIENT_SYNONYMS = {
-  'carote':'carota',
-  'ceci cotti':'ceci', 'ceci gia cotti':'ceci',
-  'fagioli cotti':'fagioli',
-  'formaggio a scelta':'formaggio', 'formaggio grattugiato':'formaggio',
-  'gamberi freschi':'gamberi',
-  'mozzarelle':'mozzarella',
-  'pane raffermo':'pane', 'pane raffermo ammollato nel latte':'pane',
-  'pangrattato per rotolare':'pangrattato', 'pangrattato q.b.':'pangrattato',
-  'parmigiano (facoltativo)':'parmigiano', 'parmigiano grattugiato':'parmigiano',
-  'patate (facoltative)':'patate',
-  'pecorino romano grattugiato fine':'pecorino romano grattugiato',
-  'peperoncino (facoltativo)':'peperoncino', 'peperoncino a piacere':'peperoncino',
-  'peperoncino fresco o secco':'peperoncino', 'peperoncino q.b.':'peperoncino',
-  'pomodori':'pomodoro',
-  'ricotta o formaggio cremoso':'ricotta', 'ricotta o formaggio spalmabile':'ricotta',
-  'sale q.b.':'sale', 'pizzico di sale':'sale',
-  'sale e pepe q.b.':'sale e pepe',
-  "spicchi d'aglio":'aglio', "spicchi di aglio, aperti a meta":'aglio', "spicchio d'aglio":'aglio',
-  'tonno sott\'olio':'tonno', 'tonno sott\'olio sgocciolato':'tonno', 'tranci di tonno fresco':'tonno',
-  'tuorlo':'uova', "tuorlo d'uovo (per spennellare)":'uova', 'uovo':'uova',
-  'verdure a scelta':'verdure', 'verdure di stagione':'verdure', 'verdure grigliate':'verdure', 'verdure miste':'verdure',
-  'zucchine medie':'zucchine',
-  'tranci di salmone fresco':'salmone', 'salmone fresco':'salmone',
-  'orate pulite':'orata',
-  'filetti di branzino fresco':'branzino',
-  'fettine sottili di pollo':'pollo', 'petto di pollo':'pollo', 'macinato di pollo':'pollo',
-  'sovracosce di pollo (speziate o al naturale, a piacere)':'sovracosce di pollo'
+/* Ingredienti equivalenti: "acqua fredda", "acqua tiepida" e "acqua bollente" sono
+   sempre acqua; "sale grosso" è sale; "olio evo" è olio extravergine d'oliva.
+   ingredientParts() riduce una riga di ricetta (o un prodotto dello scontrino) al
+   prodotto base, da usare in dispensa, nella lista della spesa e con Jarvis.
+   Se la riga dice "X o Y" basta averne uno; se dice "X e Y" servono tutti e due. */
+/* sempre in casa senza doverlo spuntare: non compare mai nella spesa */
+var ALWAYS_HOME = {'acqua':1};
+/* frasi da tenere insieme prima di dividere su " e " / " o " */
+var ING_PRE = [
+  [/\b(succo|scorza)( e (succo|scorza))?( grattugiata)? di( \d+| [½¼¾⅓⅔]| mezzo)? limon[ei]\b.*$/, 'limone'],
+  [/\b(succo|scorza)( e (succo|scorza))?( grattugiata)? di( \d+| [½¼¾⅓⅔]| mezzo)? aranc[ei]\b.*$/, 'arance'],
+  [/^(succo|scorza)( e (succo|scorza))?( grattugiata)?( di)?( limone)?$/, 'limone'],
+  [/^(vasett[oi] di )?olio di semi\b.*$/, 'olio di semi'],
+  [/\bbrodo( di carne o vegetale| vegetale| di carne| di pollo| di verdure)?( cald[oa]| bollente)?(?= |$)/, 'brodo'],
+  [/\bprosciutto cotto\b/, 'prosciuttocotto'],
+  [/\bfesa o sottofesa di tacchino\b/, 'fesa di tacchino'],
+  [/\bgirello o magatello di manzo\b/, 'girello di manzo'],
+  [/\bgirello o fesa di vitello\b/, 'fesa di vitello'],
+  [/^pane raffermo\b.*$/, 'pane'],
+  [/^ravioli\b.*$/, 'ravioli'],
+  [/^spaghetti gi[aà] conditi\b.*$/, 'spaghetti'],
+  [/^verdure\b.*$/, 'verdure'],
+  [/\btonno fresco\b/, 'tonnofresco'],
+  [/\b(cosce|sovracosce)( o (cosce|sovracosce))? di pollo\b.*$/, 'cosce di pollo'],
+  [/\b(riso )?carnaroli( o vialone nano)?\b.*$/, 'riso per risotti'],
+  [/\bfagioli (borlotti|cannellini)( o (borlotti|cannellini))?\b/, 'fagioli'],
+  [/^e mezzo di /, '']
+];
+/* parole all'inizio che indicano solo la quantità ("qualche foglia di", "noce di") */
+var ING_LEAD = /^(?:(?:qualche|un|una|uno|di|d'|e|altri|altro|altre|altra|circa)\s+|(?:mazzetto|cespo|cespi|noce|filo|foglia|foglie|fogliolina|foglioline|rametto|rametti|scatolett[ae]|vasett[oi]|bustin[ae]|cubetto|dose|porzione|rotol[oi]|tranci|trancio|filett[oi]|fettine sottili|fettine|fettina|sottili|scaglie|spicchi|spicchio|coste|costa|pizzico|ciuffo|manciata|goccio|spruzzo|cucchiaio|cucchiai|cucchiaino|cucchiaini|confezione|confezioni|barattolo|lattina|pacco|pacchetto|busta|vaschetta|mazzo|cespo)\s+(?:di\s+|d')|(?:filo|goccio|spruzzo)\s+d')/;
+/* parole che descrivono lo stato e non cambiano il prodotto (dopo la prima parola) */
+var ING_DESCR = new RegExp('\\s(?:gi[aà]\\s+)?(?:' + [
+  'cott[oiae]', 'secch[ie]', 'secco', 'a cubetti', 'a cubi', 'a fett(?:e|ine)', 'a pezzi', 'a pezzetti', 'a strisce', 'a bocconcini', 'a rondelle',
+  'in scaglie', 'in polvere', 'in grani', 'in fogli', 'a temperatura ambiente', 'non trattat[oaie]', 'ben scolat[oaie]', 'in un (?:solo )?pezzo',
+  'tagliat[oaie](?: sottili)?', 'sott\'olio', 'al naturale', 'bio', 'biologic[oaie]|biologici|biologiche',
+  'fredd[oaie]', 'cald[oaie]', 'tiepid[oaie]', 'bollente', 'fresc(?:o|a|hi|he)', 'freschissim[oaie]', 'matur[oaie]', 'sod[oaie]', 'ma',
+  'medi[oaie]', 'piccol[oaie]', 'grand[ei]', 'tritat[oaie]', 'grattugiat[oaie]', 'sgocciolat[oaie]', 'sgusciat[oaie]', 'sgranat[oaie]',
+  'dissalat[oaie]', 'denocciolat[oaie]', 'scolat[oaie]', 'pulit[oaie]', 'morbid[oaie]', 'fus[oaie]', 'inter[oaie]', 'sbriciolat[oaie]',
+  'tostat[oaie]', 'tond[oaie]', 'sottil[ei]', 'fin[oe]', 'con la pelle', 'senza pelle', 'eviscerat[oaie]', 'strizzat[oaie]', 'lessat[oaie]', 'abbondante', 'mist[oaie]', 'decorticat[oaie]', 'ammollat[oaie]', 'surgelat[oaie]', 'scelt[oaie]', 'romana', 'vaccina',
+  'tipo', 'extra', 'classic[oaie]', 'nostran[oaie]', 'italian[oaie]', 'parzialmente scremat[oaie]', 'scremat[oaie]', 'uht', 'a lunga conservazione'
+].join('|') + ')(?=\\s|$)', 'g');
+/* nome ripulito -> prodotto base (chiavi senza accenti) */
+var ING_SYN = {
+  'olio':"olio extravergine d'oliva", 'olio evo':"olio extravergine d'oliva", 'evo':"olio extravergine d'oliva",
+  'olio e.v.o.':"olio extravergine d'oliva", "olio d'oliva":"olio extravergine d'oliva", 'olio di oliva':"olio extravergine d'oliva",
+  "olio extravergine d'oliva":"olio extravergine d'oliva", 'olio extravergine':"olio extravergine d'oliva",
+  "olio vergine d'oliva":"olio extravergine d'oliva", 'olio extra vergine':"olio extravergine d'oliva",
+  'sale grosso':'sale', 'sale fino':'sale', 'sale marino':'sale', 'sale iodato':'sale', 'pepe nero':'pepe', 'pepe nero in grani':'pepe',
+  'acqua naturale':'acqua', 'acqua minerale':'acqua',
+  'farina 00':'farina', 'farina 0':'farina', 'farina tipo 00':'farina', 'farina qualsiasi tipo':'farina',
+  'lievito':'lievito per dolci', 'lievito vanigliato':'lievito per dolci', 'lievito di birra':'lievito di birra',
+  'aceto bianco':'aceto di vino', 'aceto':'aceto di vino', 'aceto di vino bianco':'aceto di vino', 'aceto di vino rosso':'aceto di vino',
+  'latte intero':'latte', 'panna da cucina':'panna', 'panna':'panna',
+  'yogurt bianco':'yogurt', 'yogurt greco bianco':'yogurt greco', 'yogurt intero':'yogurt',
+  'pecorino romano':'pecorino', 'scaglie di grana':'grana', 'parmigiano reggiano':'parmigiano', 'grana padano':'grana',
+  'mozzarelle':'mozzarella', 'mozzarella di bufala':'mozzarella', 'burrata':'burrata',
+  'uovo':'uova', 'tuorli':'uova', 'tuorlo':'uova', 'albumi':'uova', 'albume':'uova', 'tuorlo d\'uovo':'uova',
+  'limoni':'limone', 'arancia':'arance', 'arancia non trattata':'arance',
+  'zucchina':'zucchine', 'melanzana':'melanzane', 'patata':'patate', 'peperone':'peperoni', 'peperone rosso':'peperoni',
+  'peperone verde':'peperoni', 'peperone giallo':'peperoni', 'cipolle':'cipolla', 'cipolla rossa':'cipolla', 'cipolla dorata':'cipolla', 'cipolla bianca':'cipolla',
+  'dorata':'cipolla', 'finocchi':'finocchio', 'pomodori':'pomodoro', 'carote':'carota', 'cetrioli':'cetriolo', 'pere':'pera', 'mela':'mele',
+  'banana':'banane', 'pesca':'pesche', 'fragola':'fragole', 'zucche':'zucca', 'spinaci freschi':'spinaci',
+  'acciuga':'acciughe', 'acciughe':'acciughe', 'filetti di acciughe':'acciughe',
+  'aglio in camicia':'aglio', "spicchi d'aglio":'aglio', "spicchio d'aglio":'aglio',
+  'prezzemolo':'prezzemolo', 'salvia':'salvia', 'menta':'menta', 'timo':'timo', 'timo secco':'timo',
+  'pomodori pelati':'pelati', 'pomodoro pelato':'pelati',
+  'insalata a foglia verde':'insalata', 'radicchio di treviso':'radicchio', 'radicchio di chioggia':'radicchio',
+  'treviso':'radicchio', 'chioggia':'radicchio', 'sedano':'sedano',
+  'ceci':'ceci', 'fagioli cannellini':'fagioli', 'fagioli borlotti':'fagioli', 'cannellini':'fagioli', 'borlotti':'fagioli',
+  'lenticchie rosse':'lenticchie', 'piselli':'piselli',
+  'riso tipo roma':'riso', 'riso per risotti':'riso per risotti', 'vialone nano':'riso per risotti', 'riso carnaroli':'riso per risotti',
+  'pane casereccio':'pane', 'pane raffermo':'pane', 'pane raffermo ammollata in aceto':'pane', 'mollica':'pane',
+  'pane per la scarpetta':'pane', 'pane in cassetta o di segale':'pane in cassetta', 'segale':'pane in cassetta',
+  'pangrattato':'pangrattato',
+  'sfoglie di lasagna':'sfoglie per lasagne', 'lasagne':'sfoglie per lasagne',
+  'pasta brisee':'pasta brisée', 'pasta frolla':'pasta frolla',
+  'carne macinata':'macinato di manzo', 'carne macinata di manzo':'macinato di manzo', 'macinato di scottona':'macinato di manzo',
+  'macinato':'macinato di manzo',
+  'petto di pollo':'pollo', 'petti di pollo':'pollo', 'fettine di pollo':'pollo', 'petto di pollo a fette':'pollo', 'macinato di pollo':'macinato di pollo',
+  'petto di tacchino':'fesa di tacchino', 'fettine di petto di tacchino':'fesa di tacchino', 'tacchino':'fesa di tacchino',
+  'sottofesa di tacchino':'fesa di tacchino', 'fesa o sottofesa di tacchino':'fesa di tacchino',
+  'tonno':'tonno', 'scatolette di tonno':'tonno', 'tonnofresco':'tonno fresco',
+  'salmone':'salmone', 'merluzzo':'merluzzo', 'gamberi':'gamberi', 'calamari':'calamari',
+  'gnocchi di patate':'gnocchi', 'gnocchi':'gnocchi',
+  'cioccolato fondente':'cioccolato fondente', 'cacao amaro':'cacao amaro', 'cacao':'cacao amaro',
+  'bacca di vaniglia':'vaniglia', 'aroma di vaniglia':'vaniglia', 'vanillina':'vaniglia', 'estratto di vaniglia':'vaniglia',
+  'noci':'noci', 'amaretti':'amaretti', 'olive nere':'olive nere', 'capperi':'capperi',
+  'provola affumicata':'provola', 'zucchero semolato':'zucchero', 'zucchero bianco':'zucchero',
+  'funghi champignon':'funghi champignon', 'champignon':'funghi champignon', 'fave con il baccello':'fave',
+  'erba cipollina':'erba cipollina', 'panini':'panini da hamburger', 'pite':'pite',
+  'ragu di carne':'ragù', 'ragu':'ragù', 'caffe':'caffè', 'caffe freddo':'caffè',
+  'gelatina':'gelatina in fogli', 'estratto':'vaniglia', 'rosso':'vino rosso', 'orate':'orata', 'trote':'trota',
+  'prosciuttocotto':'prosciutto cotto', 'prosciutto':'prosciutto cotto', 'carciofi romaneschi':'carciofi',
+  'formaggio a pasta filante':'formaggio filante', 'pancetta affumicata':'pancetta', 'pancetta a cubetti':'pancetta', 'gelatina in fogli':'gelatina in fogli'
 };
+/* basta la prima parola: "acqua frizzante" è acqua, "cipolle dorate" è cipolla */
+var ING_FIRST = {acqua:'acqua', sale:'sale', pepe:'pepe', cipolla:'cipolla', cipolle:'cipolla', zucchina:'zucchine', zucchine:'zucchine',
+  uova:'uova', uovo:'uova', limone:'limone', limoni:'limone', burro:'burro', mozzarella:'mozzarella', mozzarelle:'mozzarella',
+  parmigiano:'parmigiano', pecorino:'pecorino', aglio:'aglio', basilico:'basilico', prezzemolo:'prezzemolo', rosmarino:'rosmarino',
+  salvia:'salvia', menta:'menta', carota:'carota', carote:'carota', melanzana:'melanzane', melanzane:'melanzane',
+  peperone:'peperoni', peperoni:'peperoni', patata:'patate', patate:'patate'};
+var ingPartsCache = {};
+function ingCleanPart(p){
+  p = p.trim();
+  var prev;
+  do { prev = p; p = p.replace(ING_LEAD, '').trim(); } while(p !== prev);
+  var sp = p.indexOf(' ');
+  if(sp > 0){
+    var head = p.slice(0, sp), tail = ' ' + p.slice(sp + 1) + ' ';
+    do { prev = tail; tail = tail.replace(ING_DESCR, ' '); } while(tail !== prev);
+    p = (head + tail).replace(/\s+/g, ' ').trim();
+  }
+  p = p.replace(/\s+(di|d'|e|o|con|ma|a)$/, '').trim();
+  var k = normalize(p);
+  if(ING_SYN[k]) return ING_SYN[k];
+  var fw = k.split(' ')[0];
+  return ING_FIRST[fw] || p;
+}
+/* restituisce {parts:['sale','pepe'], any:false}: any = basta uno dei prodotti */
+function ingredientParts(rest){
+  var raw = String(rest || '');
+  if(ingPartsCache.hasOwnProperty(raw)) return ingPartsCache[raw];
+  var s = bareIngredientName(raw).toLowerCase().replace(/[’`´]/g, "'");
+  s = s.replace(/\s+da\s+(circa\s+)?\d.*$/, '');
+  s = s.replace(/\(\s*(?:o|oppure)\s+([^)]*)\)/g, ' o $1 ');  /* "(o acqua)" è un'alternativa */
+  s = s.replace(/\([^)]*\)?/g, ' ').split(',')[0];
+  /* quantità rimaste (anche dallo scontrino: "1l", "x6", "6x1,5l", "n.5") */
+  s = s.replace(/\S*[\d\u00bd\u00bc\u00be\u2153\u2154]\S*/g, ' ').replace(/(^|\s)(g|gr|kg|ml|cl|l|lt|pz|pezzi|conf|n)\.?(?=\s|$)/g, ' ');
+  s = s.replace(/\bq\.?\s?b\.?/g, ' ').replace(/\ba piacere\b/g, ' ').replace(/\bfacoltativ[oaie]\b/g, ' ');
+  s = s.replace(/\s+per\s+(servire|decorare|condire|friggere|accompagnare|cospargere|rotolare|infarinare|spennellare|farcire|la|il|l'|lo|le|i|gli|un|una)\b.*$/, '');
+  s = s.replace(/\s+/g, ' ').trim();
+  ING_PRE.forEach(function(r){ s = s.replace(r[0], r[1]); });
+  s = s.trim();
+  var any = / o /.test(s) && !/ e | \+ /.test(s);
+  var bits = s.split(/\s+(?:o|e|\+|oppure)\s+/);
+  var seen = {}, parts = [];
+  bits.forEach(function(b){
+    var c = ingCleanPart(b);
+    var k = normalize(c);
+    if(/^(matur|sod|strizzat|tond|apert|pulit|fresc|grand|piccol|surgelat|mist|secc)\w*$/.test(k)) return;
+    if(c && !seen[k]){ seen[k] = 1; parts.push(c); }
+  });
+  if(!parts.length && s) parts.push(s);
+  var out = {parts:parts, any:any || parts.length === 1};
+  ingPartsCache[raw] = out;
+  return out;
+}
+/* chiave del prodotto base (per la dispensa): il primo prodotto della riga */
+function ingredientKey(rest){ var p = ingredientParts(rest).parts; return p.length ? normalize(p[0]) : ''; }
 function canonicalIngredientName(rest){
-  var bare = bareIngredientName(rest);
-  var key = normalize(bare);
-  return INGREDIENT_SYNONYMS[key] || bare;
+  var p = ingredientParts(rest);
+  return p.parts.join(p.any ? ' o ' : ' e ') || bareIngredientName(rest);
 }
 function collectAllIngredientNames(){
   if(ALL_INGREDIENT_NAMES) return ALL_INGREDIENT_NAMES;
@@ -2506,8 +2622,10 @@ function collectAllIngredientNames(){
       r.ingredients.forEach(function(ing){
         var m = NUM_RE.exec(ing);
         var rest = m ? m[2].trim() : ing.trim();
-        var canon = canonicalIngredientName(rest);
-        if(canon) set[normalize(canon)] = canon;
+        ingredientParts(rest).parts.forEach(function(n){
+          var k = normalize(n);
+          if(k && !ALWAYS_HOME[k]) set[k] = n;
+        });
       });
     });
   });
@@ -2532,18 +2650,59 @@ function dispDays(v){ var t = Date.parse((v && v.d) || ''); return isNaN(t) ? 0 
 function dispIsBought(v){ return !!v && typeof v === 'object'; }
 function dispIsStale(v){ return dispIsBought(v) && !!v.f && dispDays(v) >= FRESH_DAYS; }
 function pantryOn(v){ return !!v && !dispIsStale(v); }
-function isPantryStaple(rest){
-  return pantryOn(dispensa[normalize(canonicalIngredientName(rest))]) || pantryOn(dispensa[normalize(bareIngredientName(rest))]) || pantryOn(dispensa[normalize(rest)]);
+/* prodotto base -> valore in dispensa (true batte "comprato"; un comprato valido batte uno scaduto) */
+function pantryIndex(){
+  var idx = {};
+  function put(k, v){
+    if(!k) return;
+    var o = idx[k];
+    if(o === true) return;
+    if(v === true || !o || (dispIsStale(o) && !dispIsStale(v))) idx[k] = v;
+  }
+  Object.keys(dispensa).forEach(function(k){
+    var v = dispensa[k];
+    if(!v) return;
+    put(k, v);
+    ingredientParts(dispIsBought(v) ? (v.n || k) : k).parts.forEach(function(n){ put(normalize(n), v); });
+  });
+  return idx;
+}
+function isPantryStaple(rest, idx){
+  idx = idx || pantryIndex();
+  var p = ingredientParts(rest);
+  if(!p.parts.length) return false;
+  var has = function(n){ var k = normalize(n); return !!ALWAYS_HOME[k] || pantryOn(idx[k]); };
+  return p.any ? p.parts.some(has) : p.parts.every(has);
+}
+var KNOWN_GROUPS = null;
+/* nome dello scontrino -> prodotto base del libro ("pasta barilla" -> "pasta") */
+function boughtKey(name){
+  var k = ingredientKey(name);
+  if(!k) return '';
+  if(!KNOWN_GROUPS){ KNOWN_GROUPS = {}; collectAllIngredientNames().forEach(function(n){ KNOWN_GROUPS[normalize(n)] = 1; }); }
+  var known = KNOWN_GROUPS;
+  if(known[k]) return k;
+  var w = k.split(' ');
+  for(var i = w.length - 1; i > 0; i--){
+    var t = w.slice(0, i).join(' ');
+    if(known[t]) return t;
+  }
+  return k;
 }
 /* aggiunge prodotti comprati: [{n:'latte', f:1}], data AAAA-MM-GG. Le voci "sempre in casa" restano come sono. */
 function addBoughtToDispensa(list, day){
-  var n = 0;
+  var n = 0, idx = pantryIndex();
   (list || []).forEach(function(x){
     var name = String((x && (x.n || x.nome)) || '').trim().toLowerCase().slice(0, 50);
     if(!name) return;
-    var k = normalize(canonicalIngredientName(name));
-    if(!k || dispensa[k] === true) return;
+    var k = boughtKey(name);
+    if(!k || ALWAYS_HOME[k] || dispensa[k] === true || idx[k] === true) return;
+    /* stesso prodotto già comprato con un altro nome ("zucchina" e "zucchine bio"): resta una voce sola */
+    Object.keys(dispensa).forEach(function(o){
+      if(o !== k && dispIsBought(dispensa[o]) && boughtKey(dispensa[o].n || o) === k) delete dispensa[o];
+    });
     dispensa[k] = {n:name, d:day, f:(x.f || x.fresco) ? 1 : 0}; n++;
+    idx[k] = dispensa[k];
   });
   if(n) saveDispensa();
   return n;
@@ -2554,15 +2713,28 @@ window.dispensaAncora = function(key){
 };
 window.dispensaFinito = function(key){ delete dispensa[key]; saveDispensa(); render(); };
 window.toggleDispensa = function(key){
-  if(dispensa[key] === true) delete dispensa[key]; else dispensa[key] = true;
+  if(pantryIndex()[key] === true){
+    /* tolgo anche le varianti salvate prima ("sale grosso", "pepe nero q.b.") */
+    Object.keys(dispensa).forEach(function(k){
+      if(dispensa[k] === true && (k === key || ingredientParts(k).parts.some(function(n){ return normalize(n) === key; }))) delete dispensa[k];
+    });
+  } else dispensa[key] = true;
   saveDispensa();
+  var f = document.getElementById('dispensaFind'), q = f ? f.value : '', y = window.scrollY;
   render();
+  f = document.getElementById('dispensaFind');
+  if(f && q){ f.value = q; filterDispensa(q); }
+  window.scrollTo(0, y);
 };
 window.addDispensaCustom = function(ev){
   ev.preventDefault();
   var input = document.getElementById('dispensaNew');
   var v = input.value.trim();
-  if(v){ dispensa[normalize(v)] = true; saveDispensa(); input.value=''; render(); }
+  if(v){
+    var k = boughtKey(v) || normalize(v);
+    if(!ALWAYS_HOME[k]) dispensa[k] = true;
+    saveDispensa(); input.value=''; render();
+  }
   return false;
 };
 
@@ -2574,7 +2746,7 @@ var CATEGORY_LIST = [
   {name:'Verdura e frutta', icon:ico('leaf'), words:['carot','cipoll','melanzan','mais','peperon','pomodor','zucchin','verdur','fung','champignon','patat','basilic','insalata','limone','aglio','rosmarino','prezzemolo','spinaci','broccol','finocch','cavolfior','zucca','fagiolin','aranc','sedano','rucola','salvia','banan','=mele','=mela','cetriol']}
 ];
 /* ingredienti freschi il cui nome contiene una parola di dispensa (peperoni ~ "pepe", fagiolini ~ "fagioli"): vanno in Verdura */
-var FRESH_OVERRIDES = ['peperon','fagiolin'];
+var FRESH_OVERRIDES = ['peperon','fagiolin','cipollott'];
 function categoryFor(text){
   var n = normalize(text);
   var verdura = CATEGORY_LIST[CATEGORY_LIST.length-1];
@@ -2630,12 +2802,12 @@ function extractUnitType(rest){
    prodotto E stessa unit\u00e0 (non unisce mai "200 g" con "2 pezzi": sarebbe un
    errore), e tiene traccia di quali ricette usano ciascun ingrediente. */
 function buildShoppingList(lines){
-  var groups = {};
+  var groups = {}, idx = pantryIndex();
   lines.forEach(function(item){
     var txt = item.text, recipeTitle = item.recipeTitle;
     var p = parseQtyPrefix(txt);
     var rest = p.rest || txt.trim();
-    if(isPantryStaple(rest)) return;
+    if(isPantryStaple(rest, idx)) return;
     var unit = extractUnitType(rest);
     var canonName = canonicalIngredientName(rest);
     var k = (unit||'count') + '|' + normalize(canonName);
@@ -2645,12 +2817,24 @@ function buildShoppingList(lines){
     if(p.qty !== null){
       g.total += p.qty; g.hasNum = true;
       if(p.qty > g.bestQty){ g.bestQty = p.qty; g.rest = rest; }
-    }
+    } else g.noNum = true;
     if(recipeTitle && g.recipes.indexOf(recipeTitle) === -1) g.recipes.push(recipeTitle);
+  });
+  /* "rosmarino (facoltativo)" senza quantità si unisce a "2 rametti di rosmarino": una riga sola */
+  Object.keys(groups).forEach(function(k){
+    var g = groups[k];
+    if(k.indexOf('count|') !== 0 || g.hasNum) return;
+    var base = k.slice(6);
+    var other = Object.keys(groups).filter(function(o){ return o !== k && o.split('|').slice(1).join('|') === base; })[0];
+    if(!other) return;
+    var t = groups[other];
+    t.noNum = true;
+    g.recipes.forEach(function(r){ if(t.recipes.indexOf(r) === -1) t.recipes.push(r); });
+    delete groups[k];
   });
   var out = Object.keys(groups).map(function(k){
     var g = groups[k];
-    var label = g.hasNum ? (fmtNum(g.total)+' '+g.rest) : (g.count>1 ? g.rest+' (x'+g.count+')' : g.rest);
+    var label = g.hasNum ? (fmtNum(g.total)+' '+g.rest+(g.noNum ? ' (+ q.b.)' : '')) : (g.count>1 ? g.rest+' (x'+g.count+')' : g.rest);
     var cat = categoryFor(g.rest);
     return {key:safeKey(g.rest), label:label, cat:cat.name, icon:cat.icon, recipes:g.recipes};
   });
@@ -3811,9 +3995,9 @@ function renderSpesa(){
     }
   });
   var items = buildShoppingList(lines);
-  html += '<div class="formnote">Dai pasti pianificati: '+esc(recipeNames.join(', '))+' \u2014 <a href="#/dispensa" style="color:inherit;">gestisci la dispensa fissa</a></div>';
+  html += '<div class="formnote">Dai pasti pianificati: '+esc(recipeNames.join(', '))+' \u2014 <a href="#/dispensa" style="color:inherit;">gestisci la dispensa</a></div>';
   if(!items.length){
-    html += '<div class="empty">Tutti gli ingredienti di questi pasti sono nella tua dispensa fissa.</div>';
+    html += '<div class="empty">Tutti gli ingredienti di questi pasti sono gi\u00e0 in dispensa.</div>';
     return html;
   }
   var lastCat = null;
@@ -3851,7 +4035,10 @@ function renderDispensa(){
   var html = topbar({back:'#/spesa', title:'Dispensa'});
   html += '<div class="chero" style="padding-bottom:2px;"><h1>Cosa c\u2019\u00e8 in casa</h1></div>';
   if(dispensaMsg){ html += '<div class="formnote" role="status"><b>'+esc(dispensaMsg)+'</b></div>'; dispensaMsg = ''; }
+  var seenB = {};
   var bought = Object.keys(dispensa).filter(function(k){ return dispIsBought(dispensa[k]); })
+    .sort(function(a,b){ return String(dispensa[b].d).localeCompare(String(dispensa[a].d)); })
+    .filter(function(k){ var g = boughtKey(dispensa[k].n || k) || k; if(seenB[g]) return false; seenB[g] = 1; return true; })
     .sort(function(a,b){ return String(dispensa[b].d).localeCompare(String(dispensa[a].d)) || a.localeCompare(b); });
   html += '<div class="week-label">Comprato di recente</div>';
   if(!bought.length){
@@ -3871,21 +4058,34 @@ function renderDispensa(){
     }).join('');
   }
   html += '<div class="week-label" style="margin-top:14px;">Sempre in casa</div>';
-  html += '<div class="formnote">Gli ingredienti spuntati qui non compariranno mai nella lista della spesa, anche se una ricetta li richiede.</div>';
+  html += '<div class="formnote">Gli ingredienti spuntati qui non compariranno mai nella lista della spesa, anche se una ricetta li richiede. Le varianti dello stesso prodotto sono una voce sola (sale grosso e fino \u2192 sale; olio evo \u2192 olio extravergine d\u2019oliva). L\u2019acqua non serve spuntarla: non te la chiede mai.</div>';
   html += '<form class="form-wrap" style="padding-bottom:8px;" onsubmit="return addDispensaCustom(event)">'+
     '<div class="field" style="margin-bottom:8px;"><input type="text" id="dispensaNew" placeholder="Aggiungi un ingrediente (es. zucchero)"></div>'+
     '<button type="submit" class="btn-ghost" style="margin-top:0;">Aggiungi</button></form>';
   var names = collectAllIngredientNames();
+  var idx = pantryIndex();
+  var nameKeys = {};
+  names.forEach(function(n){ nameKeys[normalize(n)] = 1; });
   var extra = Object.keys(dispensa).filter(function(k){
-    return dispensa[k] === true && !names.some(function(n){ return normalize(n) === k; });
+    return dispensa[k] === true && !nameKeys[k] && !ingredientParts(k).parts.some(function(n){ return nameKeys[normalize(n)]; });
   });
-  html += '<div class="week-label">Dagli ingredienti del libro</div>';
-  html += names.map(function(n){
-    var k = normalize(n);
-    var on = dispensa[k] === true;
-    return '<div class="ing-item '+(on?'done':'')+'" onclick="toggleDispensa(\''+jsq(k)+'\')" style="padding:9px 20px;">'+
-      '<span class="box">'+(on?'&#10003;':'')+'</span><span class="txt">'+esc(n)+'</span></div>';
-  }).join('');
+  html += '<div class="week-label">Dagli ingredienti del libro ('+names.length+')</div>';
+  html += '<div class="form-wrap" style="padding-top:0;padding-bottom:6px;"><div class="field" style="margin:0;"><input type="text" enterkeyhint="search" id="dispensaFind" placeholder="Cerca (es. olio, farina)" oninput="filterDispensa(this.value)" aria-label="Cerca tra gli ingredienti"></div></div>';
+  var cats = CATEGORY_LIST.map(function(c){ return c.name; }).concat(['Altro']);
+  var byCat = {};
+  names.forEach(function(n){ var c = categoryFor(n); (byCat[c.name] = byCat[c.name] || {icon:c.icon, list:[]}).list.push(n); });
+  html += '<div id="dispensaBook">';
+  cats.forEach(function(cn){
+    var c = byCat[cn]; if(!c) return;
+    html += '<div class="disp-cat" data-cat="1"><div class="week-label">'+c.icon+' '+esc(cn)+'</div>'+
+      c.list.map(function(n){
+        var k = normalize(n);
+        var on = idx[k] === true;
+        return '<div class="ing-item '+(on?'done':'')+'" data-n="'+escAttr(k)+'" onclick="toggleDispensa(\''+jsq(k)+'\')" style="padding:9px 20px;">'+
+          '<span class="box">'+(on?'&#10003;':'')+'</span><span class="txt">'+esc(n)+'</span></div>';
+      }).join('')+'</div>';
+  });
+  html += '</div>';
   if(extra.length){
     html += '<div class="week-label">Aggiunti da te</div>';
     html += extra.map(function(k){
@@ -3895,6 +4095,18 @@ function renderDispensa(){
   }
   return html;
 }
+window.filterDispensa = function(q){
+  var nq = normalize(String(q || '').trim());
+  document.querySelectorAll('#dispensaBook .disp-cat').forEach(function(cat){
+    var vis = 0;
+    cat.querySelectorAll('.ing-item').forEach(function(it){
+      var show = !nq || it.getAttribute('data-n').indexOf(nq) !== -1;
+      it.style.display = show ? '' : 'none';
+      if(show) vis++;
+    });
+    cat.style.display = vis ? '' : 'none';
+  });
+};
 
 /* ---------- classificazione primo / secondo (per il piano) ---------- */
 var PRIMO_KEYWORDS = ['cous cous','couscous','pasta','riso','farro','orzo'];
