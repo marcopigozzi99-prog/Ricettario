@@ -1513,7 +1513,7 @@ var CHAPTERS = DATA.chapters;
 var APP_VERSION = '2.2.0';
 var COPYRIGHT_NOTE = '\u00a9 Marco Pigozzi \u2013 versione web del libro \u2018Il nostro ricettario\u2019 (testi e immagini realizzati con l\u2019ausilio dell\u2019IA)';
 var VERSION_LOG = [
-  {v:'2.2.0', note:'Dispensa pi\u00f9 sensata: le varianti dello stesso prodotto sono una voce sola (acqua fredda, calda o tiepida \u00e8 sempre acqua; sale grosso e fino \u00e8 sale; olio evo \u00e8 olio extravergine d\u2019oliva; zucchina e zucchine sono la stessa cosa). L\u2019acqua non compare mai nella lista della spesa. La lista \u201cSempre in casa\u201d \u00e8 divisa per reparti e si pu\u00f2 cercare. I prodotti che Jarvis legge dallo scontrino (es. \u201czucchine bio\u201d, \u201colio evo 1l\u201d) vengono riconosciuti come gli ingredienti delle ricette.'},
+  {v:'2.2.0', note:'Dispensa pi\u00f9 sensata: le varianti dello stesso prodotto sono una voce sola (acqua fredda, calda o tiepida \u00e8 sempre acqua; sale fino \u00e8 sale, mentre il sale grosso resta a parte; olio evo \u00e8 olio extravergine d\u2019oliva; zucchina e zucchine sono la stessa cosa). L\u2019acqua non compare mai nella lista della spesa. La lista \u201cSempre in casa\u201d \u00e8 divisa per reparti e si pu\u00f2 cercare. I prodotti che Jarvis legge dallo scontrino (es. \u201czucchine bio\u201d, \u201colio evo 1l\u201d) vengono riconosciuti come gli ingredienti delle ricette.'},
   {v:'2.1.0', note:'La dispensa ora ha due parti: \u201cComprato di recente\u201d, con la data della spesa, e \u201cSempre in casa\u201d. I prodotti comprati non compaiono nella lista della spesa; i freschi dopo 7 giorni ti chiedono se ci sono ancora. Jarvis pu\u00f2 aggiungerli da solo leggendo la foto dello scontrino. In \u201cSvuota il frigo\u201d un tasto sceglie da solo quello che hai comprato.'},
   {v:'2.0.2', note:'In fondo alla pagina Io e in \u201cPrivacy e dati\u201d trovi la nota sui diritti: l\u2019app \u00e8 la versione web del libro \u201cIl nostro ricettario\u201d di Marco Pigozzi, con testi e immagini realizzati con l\u2019ausilio dell\u2019IA. Le \u201cCr\u00eapes base 1-2-3\u201d si chiamano ora \u201cCr\u00eapes dolci e salate\u201d: preferiti, piano e note restano al loro posto. Entrare in una famiglia \u00e8 ora pi\u00f9 sicuro: serve il codice invito valido.'},
   {v:'2.0.1', note:'Otto nuovi hamburger di carne (318 ricette in totale): di tacchino, di tacchino e zucchine, di pollo e ricotta, di scottona con cipolla caramellata, cheeseburger con pancetta croccante, di vitello alle erbe, alla pizzaiola e di agnello con yogurt e menta. Piano settimanale: i tasti \u201cUsciamo a mangiare fuori\u201d e \u201cSgarro\u201d sono ora disponibili sia a pranzo sia a cena, e le note libere si vedono come semplice testo, senza icona. Nelle Impostazioni trovi \u201cSchermo sempre acceso\u201d. Da Io puoi anche \u201cImportare da Instagram\u201d: incolli il testo di un post e l\u2019app riconosce titolo, ingredienti e passaggi, che controlli prima di salvare. Novit\u00e0: il \u201cCollegamento a Claude\u201d (in Io). Dalla chat di Claude, con il tuo abbonamento, mandi all\u2019app ricette lette da testi, screenshot o link di siti: le trovi in Home e le salvi dopo averle riviste.'},
@@ -2476,6 +2476,7 @@ var ING_PRE = [
   [/^(vasett[oi] di )?olio di semi\b.*$/, 'olio di semi'],
   [/\bbrodo( di carne o vegetale| vegetale| di carne| di pollo| di verdure)?( cald[oa]| bollente)?(?= |$)/, 'brodo'],
   [/\bprosciutto cotto\b/, 'prosciuttocotto'],
+  [/\bsale grosso\b[^,]*?(?= e | o |$)/, 'salegrosso'],
   [/\bfesa o sottofesa di tacchino\b/, 'fesa di tacchino'],
   [/\bgirello o magatello di manzo\b/, 'girello di manzo'],
   [/\bgirello o fesa di vitello\b/, 'fesa di vitello'],
@@ -2508,7 +2509,7 @@ var ING_SYN = {
   'olio e.v.o.':"olio extravergine d'oliva", "olio d'oliva":"olio extravergine d'oliva", 'olio di oliva':"olio extravergine d'oliva",
   "olio extravergine d'oliva":"olio extravergine d'oliva", 'olio extravergine':"olio extravergine d'oliva",
   "olio vergine d'oliva":"olio extravergine d'oliva", 'olio extra vergine':"olio extravergine d'oliva",
-  'sale grosso':'sale', 'sale fino':'sale', 'sale marino':'sale', 'sale iodato':'sale', 'pepe nero':'pepe', 'pepe nero in grani':'pepe',
+  'salegrosso':'sale grosso', 'sale fino':'sale', 'sale marino':'sale', 'sale iodato':'sale', 'pepe nero':'pepe', 'pepe nero in grani':'pepe',
   'acqua naturale':'acqua', 'acqua minerale':'acqua',
   'farina 00':'farina', 'farina 0':'farina', 'farina tipo 00':'farina', 'farina qualsiasi tipo':'farina',
   'lievito':'lievito per dolci', 'lievito vanigliato':'lievito per dolci', 'lievito di birra':'lievito di birra',
@@ -4058,7 +4059,7 @@ function renderDispensa(){
     }).join('');
   }
   html += '<div class="week-label" style="margin-top:14px;">Sempre in casa</div>';
-  html += '<div class="formnote">Gli ingredienti spuntati qui non compariranno mai nella lista della spesa, anche se una ricetta li richiede. Le varianti dello stesso prodotto sono una voce sola (sale grosso e fino \u2192 sale; olio evo \u2192 olio extravergine d\u2019oliva). L\u2019acqua non serve spuntarla: non te la chiede mai.</div>';
+  html += '<div class="formnote">Gli ingredienti spuntati qui non compariranno mai nella lista della spesa, anche se una ricetta li richiede. Le varianti dello stesso prodotto sono una voce sola (acqua fredda o tiepida \u2192 acqua; sale fino \u2192 sale; olio evo \u2192 olio extravergine d\u2019oliva). L\u2019acqua non serve spuntarla: non te la chiede mai.</div>';
   html += '<form class="form-wrap" style="padding-bottom:8px;" onsubmit="return addDispensaCustom(event)">'+
     '<div class="field" style="margin-bottom:8px;"><input type="text" id="dispensaNew" placeholder="Aggiungi un ingrediente (es. zucchero)"></div>'+
     '<button type="submit" class="btn-ghost" style="margin-top:0;">Aggiungi</button></form>';
