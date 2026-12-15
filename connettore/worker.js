@@ -2,7 +2,11 @@
    Un piccolo servizio Cloudflare Workers: riceve le ricette da Claude (protocollo MCP) e le tiene
    finché i telefoni le scaricano. Richiede: un KV chiamato RICETTARIO e un segreto chiamato TOKEN.
    Indirizzi:  https://<tuo-worker>.workers.dev/<TOKEN>/mcp    (da incollare in Claude)
-               https://<tuo-worker>.workers.dev/<TOKEN>/inbox  (usato dall'app) */
+               https://<tuo-worker>.workers.dev/<TOKEN>/inbox  (usato dall'app)
+   Avvisi di scadenza della dispensa (facoltativi): aggiungi nel Worker un Cron Trigger "0 7 * * *"
+   (ogni mattina alle 8, ora italiana d'inverno). Il servizio riceve solo le DATE in cui c'è qualcosa
+   in scadenza, mai i nomi dei prodotti, e quel giorno manda al telefono una "sveglia" senza contenuto:
+   il testo dell'avviso lo compone il telefono. Le chiavi per le notifiche le crea da solo, nel KV. */
 
 const TTL = 60 * 60 * 24 * 180;           /* le ricette restano 180 giorni */
 const MAX_INBOX = 40;
@@ -96,6 +100,76 @@ async function callTool(env, name, args){
   }catch(e){ return err(e && e.message ? e.message : 'Errore.'); }
 }
 
+
+/* ---------- avvisi di scadenza (Web Push senza contenuto, firmato VAPID) ---------- */
+const PUSH_TTL = 60 * 60 * 24 * 120;     /* un telefono che non si fa sentire per 120 giorni viene dimenticato */
+const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com|android\.googleapis\.com)$/;
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64uStr = s => b64u(new TextEncoder().encode(s));
+async function vapidKeys(env){
+  let k = null;
+  try { k = JSON.parse((await env.RICETTARIO.get('vapid')) || 'null'); } catch(e) { k = null; }
+  if(k && k.pub && k.jwk) return k;
+  const pair = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
+  k = {pub: b64u(await crypto.subtle.exportKey('raw', pair.publicKey)), jwk: await crypto.subtle.exportKey('jwk', pair.privateKey)};
+  await env.RICETTARIO.put('vapid', JSON.stringify(k));
+  return k;
+}
+async function sendPush(env, endpoint){
+  const k = await vapidKeys(env);
+  const key = await crypto.subtle.importKey('jwk', k.jwk, {name: 'ECDSA', namedCurve: 'P-256'}, false, ['sign']);
+  const head = b64uStr(JSON.stringify({typ: 'JWT', alg: 'ES256'}));
+  const body = b64uStr(JSON.stringify({aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://marcopigozzi99-prog.github.io/Ricettario/'}));
+  const sig = await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, key, new TextEncoder().encode(head + '.' + body));
+  const r = await fetch(endpoint, {method: 'POST', headers: {TTL: '43200', Urgency: 'normal', Authorization: 'vapid t=' + head + '.' + body + '.' + b64u(sig) + ', k=' + k.pub}});
+  return r.status;
+}
+async function subId(endpoint){ return 'push:' + b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint))).slice(0, 32); }
+function goodEndpoint(e){
+  try { const u = new URL(e); return u.protocol === 'https:' && PUSH_HOSTS.test(u.hostname) && e.length < 1000; } catch(x) { return false; }
+}
+function romeToday(){
+  try { return new Date().toLocaleDateString('sv-SE', {timeZone: 'Europe/Rome'}); }
+  catch(e) { return new Date(Date.now() + 3600e3).toISOString().slice(0, 10); }
+}
+async function pushRoute(request, env, sub){
+  if(sub === 'key' && request.method === 'GET') return json({key: (await vapidKeys(env)).pub});
+  if(sub === 'sub' && (request.method === 'POST' || request.method === 'DELETE')){
+    let b; try { b = await request.json(); } catch(e) { return json({error: 'JSON non valido'}, 400); }
+    const endpoint = String((b && (b.endpoint || (b.sub && b.sub.endpoint))) || '');
+    if(!goodEndpoint(endpoint)) return json({error: 'Indirizzo di notifica non valido'}, 400);
+    const id = await subId(endpoint);
+    if(request.method === 'DELETE'){ await env.RICETTARIO.delete(id); return json({ok: true}); }
+    const dates = (Array.isArray(b.dates) ? b.dates : []).filter(d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0, 120);
+    await env.RICETTARIO.put(id, JSON.stringify({endpoint, dates, at: new Date().toISOString().slice(0, 10)}), {expirationTtl: PUSH_TTL});
+    return json({ok: true, giorni: dates.length});
+  }
+  if(sub === 'prova' && request.method === 'POST'){
+    /* manda subito una sveglia a tutti i telefoni iscritti (per provare) */
+    return json({inviati: await runPush(env, true)});
+  }
+  return text('Non trovato', 404);
+}
+async function runPush(env, all){
+  const today = romeToday();
+  let cursor, sent = 0;
+  do {
+    const page = await env.RICETTARIO.list({prefix: 'push:', cursor});
+    for(const key of page.keys){
+      let v; try { v = JSON.parse((await env.RICETTARIO.get(key.name)) || 'null'); } catch(e) { v = null; }
+      if(!v || !v.endpoint) continue;
+      if(!all && !(v.dates || []).includes(today)) continue;
+      try {
+        const st = await sendPush(env, v.endpoint);
+        if(st === 404 || st === 410) await env.RICETTARIO.delete(key.name);
+        else if(st < 300) sent++;
+      } catch(e) {}
+    }
+    cursor = page.list_complete ? null : page.cursor;
+  } while(cursor);
+  return sent;
+}
+
 async function rpc(env, msg){
   const id = msg && msg.id;
   const isNote = !msg || id === undefined || id === null;
@@ -127,6 +201,7 @@ export default {
     if(!sameToken(parts[0], env.TOKEN)) return text('Non trovato', 404);
     const route = parts[1] || '';
     if(route === 'inbox' && request.method === 'GET') return json({recipes: await inbox(env)});
+    if(route === 'push') return pushRoute(request, env, parts[2] || '');
     if(route === 'mcp'){
       if(request.method === 'GET' || request.method === 'DELETE') return text('Metodo non consentito', 405);
       if(request.method !== 'POST') return text('Metodo non consentito', 405);
@@ -139,5 +214,8 @@ export default {
       return out ? json(out) : new Response(null, {status: 202, headers: CORS});
     }
     return text('Non trovato', 404);
+  },
+  async scheduled(event, env, ctx){
+    if(env.RICETTARIO) ctx.waitUntil(runPush(env, false));
   }
 };
