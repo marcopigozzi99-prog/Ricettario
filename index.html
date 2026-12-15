@@ -1542,6 +1542,35 @@ html.dark .disp-chip.bad small{color:#FF7B73;}
 .disp-quick{padding:10px 0 14px !important;}
 .disp-quick .chip{touch-action:manipulation;}
 .disp-sheet .btn-primary,.disp-sheet .btn-ghost{width:100%;}
+.disp-filters{display:flex;gap:8px;padding:10px 16px 10px;overflow-x:auto;scrollbar-width:none;}
+.disp-filters::-webkit-scrollbar{display:none;}
+.disp-filters .chip{flex:0 0 auto;font-size:14px;padding:9px 13px;touch-action:manipulation;}
+.disp-cnt{opacity:.7;font-weight:600;}
+.disp-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:3px;}
+.disp-tag{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:2px 8px 2px 6px;border-radius:999px;background:var(--card-alt);color:var(--ink);}
+.disp-tag .ico{width:13px;height:13px;}
+.disp-tag.t-f{background:rgba(88,167,107,.18);}
+.disp-tag.t-c{background:rgba(90,150,230,.2);}
+.disp-tag.t-l{background:rgba(201,130,28,.16);}
+.disp-tag.t-o{padding-left:8px;}
+.disp-q{font-weight:700;color:var(--ink-soft);font-size:14px;}
+.disp-stat{margin:12px 20px 4px;font-size:14px;color:var(--ink-soft);}
+.disp-qty{display:flex;align-items:center;gap:16px;margin:0 0 12px;}
+.disp-qty .btn-ghost{width:52px !important;height:46px;margin:0;padding:0;font-size:22px;touch-action:manipulation;}
+.disp-qty b{font-size:20px;min-width:28px;text-align:center;}
+.disp-split{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-4px 0 14px;font-size:14px;color:var(--ink-soft);}
+.disp-split .chip{display:inline-flex;align-items:center;gap:5px;touch-action:manipulation;}
+.disp-split .chip .ico{width:15px;height:15px;}
+.disp-open{display:flex;align-items:center;gap:10px;font-size:16px;margin:0 0 14px;color:var(--ink);}
+.disp-open input{width:22px;height:22px;}
+.disp-open small{color:var(--ink-soft);font-size:12.5px;}
+.disp-actions{display:flex;gap:10px;}
+.disp-actions .btn-ghost{flex:1;border:1px solid var(--line) !important;}
+.disp-waste{color:var(--brick) !important;}
+.disp-sheet .field input[type=text]{font-size:16px;}
+.disp-addbtn{display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;}
+.disp-addbtn .ico{width:20px;height:20px;flex:0 0 20px;}
+.disp-qty .btn-ghost{border:1px solid var(--line) !important;color:var(--ink) !important;}
 </style>
 </head>
 <body>
@@ -1568,7 +1597,7 @@ var CHAPTERS = DATA.chapters;
 var APP_VERSION = '2.3.0';
 var COPYRIGHT_NOTE = '\u00a9 Marco Pigozzi \u2013 versione web del libro \u2018Il nostro ricettario\u2019 (testi e immagini realizzati con l\u2019ausilio dell\u2019IA)';
 var VERSION_LOG = [
-  {v:'2.3.0', note:'Nuova dispensa al posto del Frigo, nella barra in basso: tre zone (lunga conservazione, frigo e freezer) con la scadenza di ogni prodotto. Se non la segni, l\u2019app la stima e tu puoi correggerla; quando congeli qualcosa, la scadenza si allunga. In alto trovi \u201cDa usare presto\u201d e puoi attivare gli avvisi sul telefono (su iPhone serve l\u2019app sulla schermata Home).'},
+  {v:'2.3.0', note:'Nuova dispensa al posto del Frigo, nella barra in basso: ogni confezione ha la sua etichetta (frigo, freezer o lunga conservazione), la quantit\u00e0 e la scadenza: un pacco di sovracosce in frigo e gli altri in freezer. Se non segni la data, l\u2019app la stima e tu puoi correggerla; in freezer la scadenza si allunga, quando scongeli si accorcia. Puoi segnare i prodotti aperti e vedere quanti ne usi e quanti ne butti ogni mese. In alto trovi \u201cDa usare presto\u201d e puoi attivare gli avvisi sul telefono (su iPhone serve l\u2019app sulla schermata Home).'},
   {v:'2.2.0', note:'Dispensa pi\u00f9 sensata: le varianti dello stesso prodotto sono una voce sola (acqua fredda, calda o tiepida \u00e8 sempre acqua; sale fino \u00e8 sale, mentre il sale grosso resta a parte; olio evo \u00e8 olio extravergine d\u2019oliva; zucchina e zucchine sono la stessa cosa). L\u2019acqua non compare mai nella lista della spesa. La lista \u201cSempre in casa\u201d \u00e8 divisa per reparti e si pu\u00f2 cercare. I prodotti che Jarvis legge dallo scontrino (es. \u201czucchine bio\u201d, \u201colio evo 1l\u201d) vengono riconosciuti come gli ingredienti delle ricette.'},
   {v:'2.1.0', note:'La dispensa ora ha due parti: \u201cComprato di recente\u201d, con la data della spesa, e \u201cSempre in casa\u201d. I prodotti comprati non compaiono nella lista della spesa; i freschi dopo 7 giorni ti chiedono se ci sono ancora. Jarvis pu\u00f2 aggiungerli da solo leggendo la foto dello scontrino. In \u201cSvuota il frigo\u201d un tasto sceglie da solo quello che hai comprato.'},
   {v:'2.0.2', note:'In fondo alla pagina Io e in \u201cPrivacy e dati\u201d trovi la nota sui diritti: l\u2019app \u00e8 la versione web del libro \u201cIl nostro ricettario\u201d di Marco Pigozzi, con testi e immagini realizzati con l\u2019ausilio dell\u2019IA. Le \u201cCr\u00eapes base 1-2-3\u201d si chiamano ora \u201cCr\u00eapes dolci e salate\u201d: preferiti, piano e note restano al loro posto. Entrare in una famiglia \u00e8 ora pi\u00f9 sicuro: serve il codice invito valido.'},
@@ -2714,9 +2743,9 @@ function dispDiff(a, b){ var pa = String(a).split('-'), pb = String(b).split('-'
 function dispDays(v){ return (v && /^\d{4}-\d{2}-\d{2}$/.test(v.d || '')) ? Math.max(0, dispDiff(v.d, dispToday())) : 0; }
 function dispIsBought(v){ return !!v && typeof v === 'object'; }
 var ZONES = [
-  {k:'l', name:'Lunga conservazione', long:'Lunga conservazione', icon:'jar', add:'es. pasta, pelati, tonno'},
-  {k:'f', name:'Frigo', long:'Frigo', icon:'fridge', add:'es. latte, mozzarella, zucchine'},
-  {k:'c', name:'Freezer', long:'Freezer', icon:'snow', add:'es. piselli, petto di pollo congelato'}
+  {k:'f', name:'Frigo', short:'Frigo', long:'Frigo', icon:'fridge', add:'es. latte, mozzarella, zucchine'},
+  {k:'c', name:'Freezer', short:'Freezer', long:'Freezer', icon:'snow', add:'es. piselli, petto di pollo congelato'},
+  {k:'l', name:'Lunga conservazione', short:'Lunga conservazione', long:'Lunga conservazione', icon:'jar', add:'es. pasta, pelati, tonno'}
 ];
 var ZONE_BY = {}; ZONES.forEach(function(z){ ZONE_BY[z.k] = z; });
 var FREEZER_RE = /surgelat|congelat|gelato|gelati|bastoncin|sofficin|cubetti di ghiaccio/;
@@ -2750,21 +2779,65 @@ function dispShelfDays(name, zone){
   }
   return zone === 'c' ? 90 : 6;
 }
-/* scadenza: {s:'AAAA-MM-GG', est:true se stimata} oppure null (lunga conservazione senza data) */
+/* scadenza: {s:'AAAA-MM-GG', est:true se stimata} oppure null (senza scadenza) */
 var NO_EXPIRY = '9999-12-31';
-function dispExpiry(v){
-  if(!dispIsBought(v) || v.s === NO_EXPIRY) return null;
-  if(/^\d{4}-\d{2}-\d{2}$/.test(v.s || '')) return {s:v.s, est:!!v.e};
-  var days = dispShelfDays(v.n, dispZone(v));
-  if(!days) return null;
-  var from = /^\d{4}-\d{2}-\d{2}$/.test(v.d || '') ? v.d : dispToday();
-  return {s:dispAddDays(from, days), est:true};
+var ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
+/* Confezioni di un prodotto (2.3.0): v.lotti = [{z, s, e, d, q, o}]
+   z etichetta (l lunga conservazione, f frigo, c freezer), s scadenza, e 1 se stimata,
+   d data di acquisto, q quante confezioni, o 1 se aperta.
+   Ogni confezione ha la sua etichetta: un pacco di sovracosce in frigo e due in freezer.
+   Le voci salvate prima ne hanno una sola, implicita. In cima restano n, d, f (e z, s del pacco
+   che scade prima) così le versioni precedenti dell'app continuano a leggerle. */
+function dispLots(v){
+  if(!dispIsBought(v)) return [];
+  if(Array.isArray(v.lotti) && v.lotti.length) return v.lotti;
+  var l = {z:dispZone(v), d:v.d, q:1};
+  if(v.s){ l.s = v.s; if(v.e) l.e = 1; }
+  return [l];
 }
-/* giorni che mancano alla scadenza (0 oggi, negativo se già scaduto), null se non scade */
+function lotExpiry(lot, name){
+  if(!lot || lot.s === NO_EXPIRY) return null;
+  if(ISO_RE.test(lot.s || '')) return {s:lot.s, est:!!lot.e};
+  var days = dispShelfDays(name, lot.z);
+  if(!days) return null;
+  return {s:dispAddDays(ISO_RE.test(lot.d || '') ? lot.d : dispToday(), days), est:true};
+}
+function lotLeft(lot, name){ var x = lotExpiry(lot, name); return x ? dispDiff(dispToday(), x.s) : null; }
+function dispExpiry(v){
+  var best = null;
+  dispLots(v).forEach(function(l){ var x = lotExpiry(l, v.n); if(x && (!best || x.s < best.s)) best = x; });
+  return best;
+}
+/* giorni che mancano alla scadenza più vicina (0 oggi, negativo se già scaduto), null se non scade */
 function dispLeft(v){ var x = dispExpiry(v); return x ? dispDiff(dispToday(), x.s) : null; }
-/* scaduto: non conta più come "in casa" e la dispensa chiede se c'è ancora */
-function dispIsStale(v){ var l = dispLeft(v); return l !== null && l < 0; }
+/* scaduto: non conta più come "in casa" solo se tutte le confezioni sono scadute */
+function dispIsStale(v){
+  var lots = dispLots(v);
+  return !!lots.length && lots.every(function(l){ var x = lotLeft(l, v.n); return x !== null && x < 0; });
+}
 function pantryOn(v){ return !!v && !dispIsStale(v); }
+/* riordina un prodotto dopo una modifica: toglie le confezioni finite e aggiorna i campi in cima */
+function dispFix(k){
+  var v = dispensa[k]; if(!dispIsBought(v)) return;
+  var lots = dispLots(v).filter(function(l){ return (l.q == null ? 1 : l.q) > 0; });
+  if(!lots.length){ delete dispensa[k]; return; }
+  v.lotti = lots;
+  var first = lots[0], fs = null;
+  lots.forEach(function(l){ var x = lotExpiry(l, v.n); if(x && (!fs || x.s < fs)){ fs = x.s; first = l; } });
+  v.z = first.z; v.f = lots.some(function(l){ return l.z === 'f'; }) ? 1 : 0;
+  if(first.s) v.s = first.s; else delete v.s;
+  if(first.e) v.e = 1; else delete v.e;
+  lots.forEach(function(l){ if(ISO_RE.test(l.d || '') && (!v.d || l.d > v.d)) v.d = l.d; });
+}
+/* etichetta proposta per un prodotto nuovo */
+function dispGuessZone(name, fresh){
+  var n = normalize(name || '');
+  if(FREEZER_RE.test(n)) return 'c';
+  if(fresh) return 'f';
+  for(var i = 0; i < SHELF_DAYS.length; i++) if(SHELF_DAYS[i][0].test(n)) return 'f';
+  if(/latte|verdur|frutt|zucchin|carot|pomodor|peperon|melanzan|insalat|mela|mele|pere|limon|aranc|uva|kiwi|banan|cetriol|finocch|broccol|cavol|sedano|cipollott/.test(n)) return 'f';
+  return 'l';
+}
 /* prodotto base -> valore in dispensa (true batte "comprato"; un comprato valido batte uno scaduto) */
 function pantryIndex(){
   var idx = {};
@@ -2805,7 +2878,8 @@ function boughtKey(name){
   return k;
 }
 /* aggiunge prodotti comprati: [{n:'latte', f:1}], data AAAA-MM-GG. Le voci "sempre in casa" restano come sono.
-   Facoltativi (per il futuro): z zona ('l','f','c') e s scadenza 'AAAA-MM-GG'. */
+   Facoltativi: z etichetta ('l','f','c'), s scadenza 'AAAA-MM-GG', q quante confezioni.
+   Ogni acquisto diventa una confezione in più; lo stesso scontrino mandato due volte non si somma. */
 function addBoughtToDispensa(list, day){
   var n = 0, idx = pantryIndex();
   (list || []).forEach(function(x){
@@ -2813,20 +2887,30 @@ function addBoughtToDispensa(list, day){
     if(!name) return;
     var k = boughtKey(name);
     if(!k || ALWAYS_HOME[k] || dispensa[k] === true || idx[k] === true) return;
-    /* stesso prodotto già comprato con un altro nome ("zucchina" e "zucchine bio"): resta una voce sola */
-    Object.keys(dispensa).forEach(function(o){
-      if(o !== k && dispIsBought(dispensa[o]) && boughtKey(dispensa[o].n || o) === k) delete dispensa[o];
-    });
-    var v = {n:name, d:day, f:(x.f || x.fresco) ? 1 : 0};
-    v.z = ZONE_BY[x.z] ? x.z : dispZone(v);
-    if(/^\d{4}-\d{2}-\d{2}$/.test(x.s || '')) v.s = x.s;
-    dispensa[k] = v; n++;
+    if(dispAddLot(k, name, {z:ZONE_BY[x.z] ? x.z : dispGuessZone(name, x.f || x.fresco), d:day, q:Math.max(1, Math.min(20, parseInt(x.q, 10) || 1)), s:ISO_RE.test(x.s || '') ? x.s : ''}, true)) n++;
     idx[k] = dispensa[k];
   });
   if(n) saveDispensa();
   return n;
 }
-window.dispensaAncora = function(key){ dispEdit(key); };
+/* aggiunge una confezione al prodotto k (unendo i nomi diversi dello stesso prodotto) */
+function dispAddLot(k, name, lot, fromReceipt){
+  if(dispensa[k] === true) delete dispensa[k];
+  var lots = dispIsBought(dispensa[k]) ? dispLots(dispensa[k]).slice() : [];
+  Object.keys(dispensa).forEach(function(o){
+    if(o !== k && dispIsBought(dispensa[o]) && boughtKey(dispensa[o].n || o) === k){ lots = lots.concat(dispLots(dispensa[o])); delete dispensa[o]; }
+  });
+  var nl = {z:ZONE_BY[lot.z] ? lot.z : 'l', d:lot.d || dispToday(), q:lot.q || 1};
+  if(lot.s){ nl.s = lot.s; if(lot.e) nl.e = 1; }
+  if(fromReceipt && lots.some(function(l){ return l.d === nl.d && l.z === nl.z; })){ dispFix(k); return false; }
+  lots.push(nl);
+  var v = dispIsBought(dispensa[k]) ? dispensa[k] : {};
+  v.n = name; v.lotti = lots;
+  dispensa[k] = v;
+  dispFix(k);
+  return true;
+}
+window.dispensaAncora = function(key){ dispEdit(key, 0); };
 window.dispensaFinito = function(key){ delete dispensa[key]; saveDispensa(); dispCloseEdit(); render(); };
 window.toggleDispensa = function(key){
   if(pantryIndex()[key] === true){
@@ -2851,25 +2935,6 @@ window.addDispensaCustom = function(ev){
     if(!ALWAYS_HOME[k]) dispensa[k] = true;
     saveDispensa(); input.value=''; render();
   }
-  return false;
-};
-/* aggiunta a mano nella zona scelta: la scadenza parte stimata, si corregge toccando il prodotto */
-window.addDispensaZona = function(ev){
-  ev.preventDefault();
-  var input = document.getElementById('dispZonaNew');
-  var name = String(input.value || '').trim().toLowerCase().slice(0, 50);
-  if(!name) return false;
-  var k = boughtKey(name) || normalize(name);
-  if(ALWAYS_HOME[k]){ input.value = ''; return false; }
-  if(dispensa[k] === true) delete dispensa[k];
-  Object.keys(dispensa).forEach(function(o){
-    if(o !== k && dispIsBought(dispensa[o]) && boughtKey(dispensa[o].n || o) === k) delete dispensa[o];
-  });
-  var z = dispZoneSel;
-  dispensa[k] = {n:name, d:dispToday(), f:z === 'f' ? 1 : 0, z:z};
-  saveDispensa();
-  dispensaMsg = 'Aggiunto: ' + name + '. Tocca il prodotto per segnare la scadenza.';
-  render();
   return false;
 };
 /* ---------- categorie ingredienti (per la lista della spesa) ---------- */
@@ -4158,7 +4223,7 @@ function handleDispensaAdd(data){
   location.replace('#/dispensa');
 }
 var dispensaMsg = '';
-var dispZoneSel = 'f';
+var dispFilter = 'all';
 var dispStapleOpen = false;
 var MESI = ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
 function fmtDay(s){ var p = String(s).split('-'); return (+p[2]) + ' ' + MESI[+p[1]-1]; }
@@ -4169,42 +4234,44 @@ function fmtDispDay(d){
   if(g === 1) return 'ieri';
   return fmtDay(d);
 }
-/* testo e colore della scadenza */
-function dispExpLabel(v){
-  var x = dispExpiry(v);
-  if(!x) return {t:'senza scadenza', c:'ok'};
-  var l = dispDiff(dispToday(), x.s), c = l < 0 ? 'bad' : (l <= 2 ? 'warn' : 'ok');
-  var circa = x.est ? 'circa ' : '';
-  var t;
+/* testo e colore della scadenza di una confezione */
+function lotLabel(it){
+  if(!it.s) return {t:'senza scadenza', c:'ok'};
+  var l = it.left, c = l < 0 ? 'bad' : (l <= 2 ? 'warn' : 'ok'), t;
   if(l < -1) t = 'scaduto da ' + (-l) + ' giorni';
   else if(l === -1) t = 'scaduto ieri';
   else if(l === 0) t = 'scade oggi';
   else if(l === 1) t = 'scade domani';
-  else if(l <= 30) t = 'scade tra ' + circa + l + ' giorni';
-  else t = 'scade ' + (x.est ? 'verso il ' : 'il ') + fmtDay(x.s);
-  if(x.est && l <= 1 && l >= 0) t += ' (stima)';
+  else if(l <= 30) t = 'scade tra ' + (it.est ? 'circa ' : '') + l + ' giorni';
+  else t = 'scade ' + (it.est ? 'verso il ' : 'il ') + fmtDay(it.s);
+  if(it.est && l >= 0 && l <= 1) t += ' (stima)';
   return {t:t, c:c};
 }
-/* prodotti in casa, uno per prodotto base, ordinati per scadenza */
+/* tutte le confezioni in casa, ordinate per scadenza */
 function dispItems(){
-  var seen = {};
-  return Object.keys(dispensa).filter(function(k){ return dispIsBought(dispensa[k]); })
-    .sort(function(a,b){ return String(dispensa[b].d).localeCompare(String(dispensa[a].d)); })
-    .filter(function(k){ var g = boughtKey(dispensa[k].n || k) || k; if(seen[g]) return false; seen[g] = 1; return true; })
-    .map(function(k){ return {k:k, v:dispensa[k], z:dispZone(dispensa[k]), left:dispLeft(dispensa[k])}; })
-    .sort(function(a,b){
-      var la = a.left === null ? 1e9 : a.left, lb = b.left === null ? 1e9 : b.left;
-      return la - lb || String(a.v.n || a.k).localeCompare(String(b.v.n || b.k));
+  var out = [];
+  Object.keys(dispensa).forEach(function(k){
+    var v = dispensa[k]; if(!dispIsBought(v)) return;
+    dispLots(v).forEach(function(lot, i){
+      var x = lotExpiry(lot, v.n);
+      out.push({k:k, v:v, i:i, lot:lot, z:ZONE_BY[lot.z] ? lot.z : 'l', q:lot.q || 1, s:x ? x.s : '', est:x ? x.est : false,
+        left:x ? dispDiff(dispToday(), x.s) : null});
     });
+  });
+  return out.sort(function(a, b){
+    var la = a.left === null ? 1e9 : a.left, lb = b.left === null ? 1e9 : b.left;
+    return la - lb || String(a.v.n || a.k).localeCompare(String(b.v.n || b.k));
+  });
 }
-function dispRow(it, showZone){
-  var v = it.v, lab = dispExpLabel(v);
-  var meta = (showZone ? ZONE_BY[it.z].name + ' · ' : '') + lab.t;
-  var stale = it.left !== null && it.left < 0;
-  return '<div class="disp-row" role="button" tabindex="0" onclick="dispEdit(\''+jsq(it.k)+'\')">'+
+function dispTag(z){ return '<span class="disp-tag t-'+z+'">'+ico(ZONE_BY[z].icon)+esc(ZONE_BY[z].short)+'</span>'; }
+function dispRow(it){
+  var lab = lotLabel(it), stale = it.left !== null && it.left < 0;
+  return '<div class="disp-row" role="button" tabindex="0" onclick="dispEdit(\''+jsq(it.k)+'\','+it.i+')">'+
     '<span class="disp-dot '+lab.c+'" aria-hidden="true"></span>'+
-    '<span class="disp-txt"><span class="disp-n">'+esc(v.n || it.k)+'</span><small class="disp-m '+lab.c+'">'+esc(meta)+(stale ? ' · ce l’hai ancora?' : '')+'</small></span>'+
-    '<button class="btn-ghost disp-btn" onclick="event.stopPropagation();dispensaFinito(\''+jsq(it.k)+'\')" aria-label="Finito: togli '+escAttr(v.n || it.k)+'">Finito</button></div>';
+    '<span class="disp-txt"><span class="disp-n">'+esc(it.v.n || it.k)+(it.q > 1 ? ' <b class="disp-q">×'+it.q+'</b>' : '')+'</span>'+
+    '<span class="disp-meta">'+dispTag(it.z)+(it.lot.o ? '<span class="disp-tag t-o">aperto</span>' : '')+
+    '<small class="disp-m '+lab.c+'">'+esc(lab.t)+(stale ? ' · c’è ancora?' : '')+'</small></span></span>'+
+    '<button class="btn-ghost disp-btn" onclick="event.stopPropagation();dispUsa(\''+jsq(it.k)+'\','+it.i+',\'u\')" aria-label="Usato: '+escAttr(it.v.n || it.k)+'">Usato</button></div>';
 }
 function renderDispensa(){
   var html = topbar({title:'Dispensa'});
@@ -4217,33 +4284,28 @@ function renderDispensa(){
     html += '<div class="disp-alert"><div class="disp-alert-t">'+ico('clock')+' Da usare presto</div><div class="disp-soon">'+
       soon.map(function(it){
         var c = it.left < 0 ? 'bad' : 'warn';
-        return '<button class="disp-chip '+c+'" onclick="dispEdit(\''+jsq(it.k)+'\')"><span class="disp-dot '+c+'"></span>'+esc(it.v.n || it.k)+' <small>'+esc(shortW(it))+'</small></button>';
+        return '<button class="disp-chip '+c+'" onclick="dispEdit(\''+jsq(it.k)+'\','+it.i+')"><span class="disp-dot '+c+'"></span>'+esc(it.v.n || it.k)+' <small>'+esc(shortW(it))+'</small></button>';
       }).join('')+'</div>'+
       '<button class="btn-ghost" style="margin:10px 0 0;" onclick="svuotaDaDispensa()">Cosa cucino con quello che ho</button></div>';
   }
-  var counts = {l:0, f:0, c:0};
-  items.forEach(function(it){ counts[it.z]++; });
-  html += '<div class="disp-seg" role="tablist">'+ZONES.map(function(z){
-    var on = z.k === dispZoneSel;
-    return '<button role="tab" aria-selected="'+on+'" class="disp-segb'+(on?' on':'')+'" onclick="dispSetZone(\''+z.k+'\')">'+
-      ico(z.icon)+'<span>'+esc(z.name)+'</span><b>'+counts[z.k]+'</b></button>';
+  html += '<div class="form-wrap" style="padding:12px 16px 4px;"><button class="btn-primary disp-addbtn" style="margin:0;" onclick="dispNew()">'+ico('plus')+' Aggiungi un prodotto</button></div>';
+  var counts = {all:0, l:0, f:0, c:0};
+  items.forEach(function(it){ counts.all++; counts[it.z]++; });
+  if(dispFilter !== 'all' && !counts[dispFilter]) dispFilter = 'all';
+  html += '<div class="disp-filters" role="tablist">'+[['all','Tutto']].concat(ZONES.map(function(z){ return [z.k, z.short]; })).map(function(f){
+    var on = f[0] === dispFilter;
+    return '<button role="tab" aria-selected="'+on+'" class="chip'+(on ? ' chip-active' : '')+'" onclick="dispSetFilter(\''+f[0]+'\')">'+(f[0] !== 'all' ? ico(ZONE_BY[f[0]].icon) : '')+esc(f[1])+' <span class="disp-cnt">'+counts[f[0]]+'</span></button>';
   }).join('')+'</div>';
-  var zone = ZONE_BY[dispZoneSel];
-  html += '<form class="disp-add" onsubmit="return addDispensaZona(event)">'+
-    '<input type="text" id="dispZonaNew" autocomplete="off" enterkeyhint="done" placeholder="Aggiungi ('+escAttr(zone.add)+')" aria-label="Aggiungi un prodotto in '+escAttr(zone.long)+'">'+
-    '<button type="submit" class="btn-primary" aria-label="Aggiungi">'+ico('plus')+'</button></form>';
-  var mine = items.filter(function(it){ return it.z === dispZoneSel; });
-  if(!mine.length){
-    html += '<div class="formnote">'+(dispZoneSel === 'l'
-      ? 'Pasta, riso, scatolame, conserve: quello che dura mesi. Puoi segnare la scadenza scritta sulla confezione.'
-      : dispZoneSel === 'f'
-      ? 'Qui va quello che tieni in frigo. Fai la foto dello scontrino a Jarvis, oppure aggiungi qui sopra: l’app stima la scadenza e tu puoi correggerla.'
-      : 'Surgelati e quello che congeli tu, per esempio la carne. Durano mesi: l’app ti avvisa quando è ora di usarli.')+'</div>';
+  var mine = items.filter(function(it){ return dispFilter === 'all' || it.z === dispFilter; });
+  if(!items.length){
+    html += '<div class="formnote">La dispensa è vuota. Fai la foto dello scontrino a Jarvis, oppure tocca “Aggiungi un prodotto”: scegli dove lo metti (frigo, freezer o lunga conservazione) e quando scade. Se hai più confezioni, puoi tenerne una in frigo e le altre in freezer.</div>';
   } else {
-    html += '<div class="disp-list">'+mine.map(function(it){ return dispRow(it, false); }).join('')+'</div>';
-    html += '<div class="formnote" style="margin-top:10px;">Tocca un prodotto per cambiare scadenza o zona (per esempio quando congeli la carne). Finché c’è e non è scaduto, non compare nella lista della spesa.</div>';
+    html += '<div class="disp-list">'+mine.map(dispRow).join('')+'</div>';
+    html += '<div class="formnote" style="margin-top:10px;">Tocca un prodotto per cambiare scadenza o etichetta, segnarlo come aperto o spostare una sola confezione (per esempio una in frigo per domani). Finché c’è e non è scaduto, non compare nella lista della spesa.</div>';
   }
-  if(!soon.length && items.some(function(it){ return !dispIsStale(it.v); })){
+  var st = dispStats();
+  if(st.u || st.b) html += '<div class="disp-stat">Questo mese: <b>'+st.u+'</b> usati, <b>'+st.b+'</b> buttati'+(st.b ? '' : ' 👏')+'</div>';
+  if(!soon.length && items.some(function(it){ return !(it.left !== null && it.left < 0); })){
     html += '<div class="form-wrap" style="padding-top:0;padding-bottom:6px;"><button class="btn-ghost" style="margin-top:0;" onclick="svuotaDaDispensa()">Cosa cucino con quello che ho</button></div>';
   }
   html += renderScadNotif();
@@ -4253,7 +4315,193 @@ function renderDispensa(){
   html += '</details>';
   return html;
 }
-window.dispSetZone = function(z){ if(ZONE_BY[z]){ dispZoneSel = z; render(); } };
+window.dispSetFilter = function(f){ dispFilter = (f === 'all' || ZONE_BY[f]) ? f : 'all'; render(); };
+
+/* ---- conteggio usati e buttati (solo su questo telefono) ---- */
+var LS_CONSUMI = 'ricettario_consumi_v1';
+function dispStats(){
+  var o = {}; try{ o = JSON.parse(lsGet(LS_CONSUMI) || '{}') || {}; }catch(e){ o = {}; }
+  var m = o[dispToday().slice(0, 7)] || {};
+  return {u:m.u || 0, b:m.b || 0};
+}
+function dispCount(kind, n){
+  var o = {}; try{ o = JSON.parse(lsGet(LS_CONSUMI) || '{}') || {}; }catch(e){ o = {}; }
+  var key = dispToday().slice(0, 7), m = o[key] || {u:0, b:0};
+  m[kind] = (m[kind] || 0) + n; o[key] = m;
+  Object.keys(o).sort().slice(0, -12).forEach(function(x){ delete o[x]; });
+  lsSet(LS_CONSUMI, JSON.stringify(o));
+}
+/* usato (u) o buttato (b): una confezione in meno; all = tutte quelle del gruppo */
+window.dispUsa = function(k, i, kind, all){
+  var v = dispensa[k]; if(!dispIsBought(v)) return;
+  var lots = dispLots(v).slice(), l = lots[i]; if(!l) return;
+  var n = all ? (l.q || 1) : 1;
+  l.q = (l.q || 1) - n;
+  v.lotti = lots; dispFix(k); dispCount(kind === 'b' ? 'b' : 'u', n);
+  dispensaMsg = (kind === 'b' ? 'Buttato: ' : 'Usato: ') + (v.n || k) + (dispensa[k] ? '' : '. Non ce n’è più.');
+  saveDispensa(); dispCloseEdit(); render();
+};
+
+/* ---- scheda: aggiungere un prodotto ---- */
+var dispNewState = null;
+window.dispNew = function(){
+  dispNewState = {n:'', z:dispFilter !== 'all' ? dispFilter : '', zUser:dispFilter !== 'all', q:1, s:'', sUser:false};
+  dispDrawNew();
+  setTimeout(function(){ var i = document.getElementById('dispNewName'); if(i) i.focus(); }, 60);
+};
+function dispSheet(inner){
+  var el = document.getElementById('dispEdit');
+  if(!el){ el = document.createElement('div'); el.id = 'dispEdit'; el.className = 'modal-overlay disp-sheet'; el.onclick = function(e){ if(e.target === el) dispCloseEdit(); }; document.body.appendChild(el); }
+  el.innerHTML = '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="dispEditT">'+inner+'</div>';
+}
+function dispZoneButtons(sel, fn){
+  return '<div class="disp-seg disp-seg-in">'+ZONES.map(function(z){
+    return '<button type="button" class="disp-segb'+(z.k === sel ? ' on' : '')+'" aria-pressed="'+(z.k === sel)+'" onclick="'+fn+'(\''+z.k+'\')">'+ico(z.icon)+'<span>'+esc(z.name)+'</span></button>';
+  }).join('')+'</div>';
+}
+function dispDateBlock(val, est, setFn){
+  var quick = [['Oggi',0],['Domani',1],['3 giorni',3],['1 settimana',7],['1 mese',30],['3 mesi',90],['6 mesi',180]];
+  return '<div class="disp-lbl">Scade il'+(est ? ' <small>(stima dell’app: correggila se sai la data)</small>' : '')+'</div>'+
+    '<input type="date" id="dispEditDate" class="disp-date" value="'+escAttr(val || '')+'" onchange="'+setFn+'(this.value)">'+
+    '<div class="chips-row disp-quick">'+quick.map(function(q){
+      return '<button type="button" class="chip" onclick="'+setFn+'(dispAddDays(dispToday(),'+q[1]+'))">'+q[0]+'</button>';
+    }).join('')+'<button type="button" class="chip" onclick="'+setFn+'(\'\')">Nessuna</button></div>';
+}
+function dispQtyBlock(q, fn){
+  return '<div class="disp-lbl">Quante confezioni</div><div class="disp-qty">'+
+    '<button type="button" class="btn-ghost" onclick="'+fn+'(-1)" aria-label="Una in meno">−</button><b>'+q+'</b>'+
+    '<button type="button" class="btn-ghost" onclick="'+fn+'(1)" aria-label="Una in più">+</button></div>';
+}
+function dispNewEstimate(){
+  var st = dispNewState, z = st.z || dispGuessZone(st.n);
+  if(!st.sUser){ var d = dispShelfDays(st.n, z); st.s = (st.n && d) ? dispAddDays(dispToday(), d) : ''; }
+}
+function dispDrawNew(){
+  var st = dispNewState; if(!st) return;
+  var z = st.z || dispGuessZone(st.n);
+  dispNewEstimate();
+  dispSheet('<h2 id="dispEditT">Aggiungi un prodotto</h2>'+
+    '<div class="field" style="margin:6px 0 12px;"><input type="text" id="dispNewName" autocomplete="off" enterkeyhint="done" value="'+escAttr(st.n)+'" placeholder="Cosa? (es. sovracosce di pollo)" oninput="dispNewName(this.value)" aria-label="Nome del prodotto"></div>'+
+    '<div class="disp-lbl">Dove lo metti'+(st.zUser || !st.n ? '' : ' <small>(proposta dell’app)</small>')+'</div>'+
+    dispZoneButtons(z, 'dispNewZone')+
+    dispQtyBlock(st.q, 'dispNewQty')+
+    dispDateBlock(st.s, !st.sUser && !!st.s, 'dispNewDate')+
+    '<button class="btn-primary" onclick="dispNewSave()">Aggiungi</button>'+
+    '<button class="btn-ghost" onclick="dispCloseEdit()">Annulla</button>');
+}
+/* mentre scrivi il nome aggiorno solo etichetta e data, senza ridisegnare il campo (la tastiera resta aperta) */
+window.dispNewName = function(t){
+  var st = dispNewState; if(!st) return;
+  st.n = t;
+  var z = st.z || dispGuessZone(st.n);
+  dispNewEstimate();
+  document.querySelectorAll('#dispEdit .disp-seg-in .disp-segb').forEach(function(b, i){ var on = ZONES[i].k === z; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  var d = document.getElementById('dispEditDate'); if(d) d.value = st.s || '';
+};
+window.dispNewZone = function(z){ var st = dispNewState; if(!st || !ZONE_BY[z]) return; st.z = z; st.zUser = true; dispDrawNew(); };
+window.dispNewQty = function(d){ var st = dispNewState; if(!st) return; st.q = Math.max(1, Math.min(20, st.q + d)); dispDrawNew(); };
+window.dispNewDate = function(s){ var st = dispNewState; if(!st) return; st.s = s; st.sUser = true; dispDrawNew(); };
+window.dispNewSave = function(){
+  var st = dispNewState; if(!st) return;
+  var i = document.getElementById('dispNewName'); if(i) st.n = i.value;
+  var name = String(st.n || '').trim().toLowerCase().slice(0, 50);
+  if(!name){ if(i) i.focus(); return; }
+  var k = boughtKey(name) || normalize(name);
+  if(ALWAYS_HOME[k]){ dispCloseEdit(); return; }
+  var z = st.z || dispGuessZone(name);
+  var lot = {z:z, d:dispToday(), q:st.q};
+  if(st.sUser) lot.s = st.s || (dispShelfDays(name, z) ? NO_EXPIRY : '');
+  dispAddLot(k, name, lot, false);
+  dispFilter = 'all';
+  dispensaMsg = 'Aggiunto: ' + name + (st.q > 1 ? ' (' + st.q + ' confezioni)' : '') + ' in ' + ZONE_BY[z].short.toLowerCase() + '.';
+  saveDispensa(); dispCloseEdit(); render();
+};
+
+/* ---- scheda di una confezione ---- */
+var dispEditKey = null, dispEditIdx = 0, dispEd = null;
+window.dispEdit = function(key, i){
+  var v = dispensa[key]; if(!dispIsBought(v)) return;
+  var lots = dispLots(v); i = Math.max(0, Math.min(lots.length - 1, i || 0));
+  var l = lots[i], x = lotExpiry(l, v.n);
+  dispEditKey = key; dispEditIdx = i;
+  dispEd = {z:ZONE_BY[l.z] ? l.z : 'l', q:l.q || 1, s:x ? x.s : '', est:x ? x.est : false, sUser:false, zChanged:false, o:!!l.o};
+  dispDrawEdit();
+};
+function dispDrawEdit(){
+  var v = dispensa[dispEditKey]; if(!v || !dispEd) return dispCloseEdit();
+  var l = dispLots(v)[dispEditIdx] || {}, k = jsq(dispEditKey), i = dispEditIdx, e = dispEd;
+  var others = dispLots(v).length - 1;
+  var h = '<h2 id="dispEditT">'+esc(v.n || dispEditKey)+'</h2>'+
+    '<p class="disp-sub">comprato '+(dispDays(l) <= 1 ? '' : 'il ')+esc(fmtDispDay(l.d) || 'oggi')+(others > 0 ? ' · hai anche altre '+others+(others === 1 ? ' confezione' : ' confezioni')+' con un’altra data o etichetta' : '')+'</p>'+
+    '<div class="disp-lbl">Etichetta</div>'+dispZoneButtons(e.z, 'dispEditZone');
+  if(e.q > 1) h += '<div class="disp-split">Sposta solo una confezione in: '+ZONES.filter(function(z){ return z.k !== e.z; }).map(function(z){
+    return '<button type="button" class="chip" onclick="dispSplit(\''+z.k+'\')">'+ico(z.icon)+esc(z.short)+'</button>';
+  }).join('')+'</div>';
+  h += dispQtyBlock(e.q, 'dispEditQty')+
+    dispDateBlock(e.s, e.est && !e.sUser, 'dispEditDate')+
+    '<label class="disp-open"><input type="checkbox" '+(e.o ? 'checked' : '')+' onchange="dispEditOpen(this.checked)"> Aperto <small>(in frigo dura meno: l’app accorcia la scadenza)</small></label>'+
+    '<button class="btn-primary" onclick="dispEditSave()">Salva</button>'+
+    '<div class="disp-actions"><button class="btn-ghost" onclick="dispUsa(\''+k+'\','+i+',\'u\',true)">Usato'+(e.q > 1 ? ' tutto' : '')+'</button>'+
+    '<button class="btn-ghost disp-waste" onclick="dispUsa(\''+k+'\','+i+',\'b\')">Buttato'+(e.q > 1 ? ' (1)' : '')+'</button></div>'+
+    '<button class="btn-ghost disp-cancel" onclick="dispCloseEdit()">Annulla</button>';
+  dispSheet(h);
+}
+/* cambio etichetta: in freezer la scadenza si allunga, fuori dal freezer ("scongelato") si accorcia */
+function dispZoneDate(v, from, to){
+  var t = dispToday();
+  if(to === 'c' && from !== 'c') return dispAddDays(t, dispShelfDays(v.n, 'c'));
+  if(from === 'c' && to === 'f') return dispAddDays(t, Math.min(2, dispShelfDays(v.n, 'f') || 2));
+  var d = dispShelfDays(v.n, to); return d ? dispAddDays(t, d) : '';
+}
+window.dispEditZone = function(z){
+  var v = dispensa[dispEditKey]; if(!v || !ZONE_BY[z] || z === dispEd.z) return;
+  if(!dispEd.sUser && (dispEd.est || z === 'c' || dispEd.z === 'c')){ dispEd.s = dispZoneDate(v, dispEd.z, z); dispEd.est = true; }
+  dispEd.z = z; dispEd.zChanged = true; dispDrawEdit();
+};
+window.dispEditQty = function(d){ dispEd.q = Math.max(1, Math.min(20, dispEd.q + d)); dispDrawEdit(); };
+window.dispEditDate = function(s){ dispEd.s = s; dispEd.sUser = true; dispEd.est = false; dispDrawEdit(); };
+window.dispEditOpen = function(on){
+  dispEd.o = on;
+  if(on && dispEd.z === 'f' && !dispEd.sUser){
+    var lim = dispAddDays(dispToday(), 3);
+    if(!dispEd.s || dispEd.s > lim){ dispEd.s = lim; dispEd.est = true; }
+  }
+  dispDrawEdit();
+};
+function dispEditApply(l){
+  var v = dispensa[dispEditKey], e = dispEd;
+  l.z = e.z; l.q = e.q;
+  if(e.o) l.o = 1; else delete l.o;
+  if(!e.s){ if(dispShelfDays(v.n, e.z)) l.s = NO_EXPIRY; else delete l.s; delete l.e; }
+  else if(e.sUser){ l.s = e.s; delete l.e; }
+  else if(e.zChanged || e.est && e.s !== (lotExpiry(l, v.n) || {}).s){ l.s = e.s; l.e = 1; }
+}
+window.dispEditSave = function(){
+  var v = dispensa[dispEditKey]; if(!v) return dispCloseEdit();
+  var d = document.getElementById('dispEditDate');
+  if(d && d.value !== (dispEd.s || '')){ dispEd.s = d.value; dispEd.sUser = true; }
+  var lots = dispLots(v).slice(), l = lots[dispEditIdx]; if(!l) return dispCloseEdit();
+  dispEditApply(l);
+  v.lotti = lots; dispFix(dispEditKey);
+  saveDispensa(); dispCloseEdit(); render();
+};
+/* una confezione sola cambia etichetta (es. un pacco di sovracosce dal freezer al frigo per domani) */
+window.dispSplit = function(z){
+  var v = dispensa[dispEditKey]; if(!v || !ZONE_BY[z]) return;
+  var lots = dispLots(v).slice(), l = lots[dispEditIdx]; if(!l || (l.q || 1) < 2) return;
+  l.q = (l.q || 1) - 1;
+  var nl = {z:z, d:l.d, q:1, s:dispZoneDate(v, l.z, z), e:1};
+  if(!nl.s) delete nl.s, delete nl.e;
+  lots.push(nl);
+  v.lotti = lots; dispFix(dispEditKey);
+  dispensaMsg = 'Una confezione di ' + (v.n || dispEditKey) + ' spostata in ' + ZONE_BY[z].short.toLowerCase() + '.';
+  saveDispensa(); dispCloseEdit(); render();
+};
+window.dispCloseEdit = function(){
+  var el = document.getElementById('dispEdit'); if(el) el.remove();
+  dispEditKey = null; dispEd = null; dispNewState = null;
+};
+function dispCloseEdit(){ window.dispCloseEdit(); }
 function renderStaples(){
   var html = '<div class="formnote">Gli ingredienti spuntati qui non compariranno mai nella lista della spesa, anche se una ricetta li richiede. Le varianti dello stesso prodotto sono una voce sola (acqua fredda o tiepida → acqua; sale fino → sale; olio evo → olio extravergine d’oliva). L’acqua non serve spuntarla: non te la chiede mai.</div>';
   html += '<form class="form-wrap" style="padding-bottom:8px;" onsubmit="return addDispensaCustom(event)">'+
@@ -4293,71 +4541,6 @@ function renderStaples(){
   return html;
 }
 
-/* ---- scheda di un prodotto: scadenza e zona ---- */
-var dispEditKey = null, dispEditZone = '', dispEditS = '';
-window.dispEdit = function(key){
-  var v = dispensa[key]; if(!dispIsBought(v)) return;
-  dispEditKey = key; dispEditZone = dispZone(v);
-  var x = dispExpiry(v); dispEditS = x ? x.s : ''; dispEditUser = false; dispEditZoneChanged = false;
-  dispDrawEdit();
-};
-function dispDrawEdit(){
-  var v = dispensa[dispEditKey]; if(!v) return dispCloseEdit();
-  var el = document.getElementById('dispEdit');
-  if(!el){ el = document.createElement('div'); el.id = 'dispEdit'; el.className = 'modal-overlay disp-sheet'; el.onclick = function(e){ if(e.target === el) dispCloseEdit(); }; document.body.appendChild(el); }
-  var t = dispToday(), est = (!v.s || v.e) && dispEditS && !dispEditUser;
-  var quick = [['Oggi',0],['Domani',1],['3 giorni',3],['1 settimana',7],['1 mese',30],['3 mesi',90],['6 mesi',180]];
-  el.innerHTML = '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="dispEditT">'+
-    '<h2 id="dispEditT">'+esc(v.n || dispEditKey)+'</h2>'+
-    '<p class="disp-sub">comprato '+(dispDays(v) <= 1 ? '' : 'il ')+esc(fmtDispDay(v.d) || 'oggi')+'</p>'+
-    '<div class="disp-lbl">Dove lo tieni</div>'+
-    '<div class="disp-seg disp-seg-in">'+ZONES.map(function(z){
-      return '<button type="button" class="disp-segb'+(z.k === dispEditZone ? ' on' : '')+'" onclick="dispEditSetZone(\''+z.k+'\')">'+ico(z.icon)+'<span>'+esc(z.name)+'</span></button>';
-    }).join('')+'</div>'+
-    '<div class="disp-lbl">Scade il'+(est ? ' <small>(stima dell’app: correggila se sai la data)</small>' : '')+'</div>'+
-    '<input type="date" id="dispEditDate" class="disp-date" value="'+escAttr(dispEditS)+'" min="'+dispAddDays(t, -30)+'" onchange="dispEditS=this.value;dispEditUser=true;dispDrawEdit()">'+
-    '<div class="chips-row disp-quick">'+quick.map(function(q){
-      return '<button type="button" class="chip" onclick="dispEditQuick('+q[1]+')">'+q[0]+'</button>';
-    }).join('')+'<button type="button" class="chip" onclick="dispEditQuick(-1)">Nessuna</button></div>'+
-    '<button class="btn-primary" onclick="dispEditSave()">Salva</button>'+
-    '<button class="btn-ghost" onclick="dispensaFinito(\''+jsq(dispEditKey)+'\')">Finito o buttato: togli</button>'+
-    '<button class="btn-ghost" onclick="dispCloseEdit()">Annulla</button></div>';
-  dispEditMark();
-}
-function dispEditMark(){
-  var d = document.getElementById('dispEditDate'); if(d && d.value !== dispEditS) d.value = dispEditS;
-}
-window.dispEditMark = dispEditMark;
-window.dispEditSetZone = function(z){
-  if(!ZONE_BY[z]) return;
-  var v = dispensa[dispEditKey];
-  /* quando congeli: la scadenza riparte da oggi con i tempi del freezer */
-  if(z === 'c' && dispEditZone !== 'c') dispEditS = dispAddDays(dispToday(), dispShelfDays(v.n, 'c'));
-  else if(z !== dispEditZone && (!v.s || v.e)){ var dd = dispShelfDays(v.n, z); dispEditS = dd ? dispAddDays(dispToday(), dd) : ''; }
-  dispEditZone = z; dispEditZoneChanged = true; dispDrawEdit();
-};
-var dispEditZoneChanged = false;
-window.dispEditQuick = function(n){ dispEditS = n < 0 ? '' : dispAddDays(dispToday(), n); dispEditUser = true; dispEditMark(); };
-var dispEditUser = false;
-window.dispEditSave = function(){
-  var v = dispensa[dispEditKey]; if(!v) return dispCloseEdit();
-  var d = document.getElementById('dispEditDate');
-  if(d && d.value !== (dispEditS || '')){ dispEditS = d.value; dispEditUser = true; }
-  v.z = dispEditZone; v.f = dispEditZone === 'f' ? 1 : 0;
-  if(!dispEditS){
-    /* "Nessuna": in frigo e freezer serve un segno, altrimenti l'app tornerebbe a stimarla */
-    if(dispShelfDays(v.n, v.z)) v.s = NO_EXPIRY; else delete v.s;
-    delete v.e;
-  } else if(dispEditUser){ v.s = dispEditS; delete v.e; }
-  else if(dispEditZoneChanged){ v.s = dispEditS; v.e = 1; }
-  saveDispensa(); dispensaMsg = ''; dispCloseEdit(); render();
-};
-window.dispCloseEdit = function(){
-  var el = document.getElementById('dispEdit'); if(el) el.remove();
-  dispEditKey = null; dispEditUser = false; dispEditZoneChanged = false;
-};
-function dispCloseEdit(){ window.dispCloseEdit(); }
-
 /* ---------- avvisi di scadenza ----------
    Le scelte restano su questo telefono (non si sincronizzano).
    Il telefono copia le scadenze in IndexedDB: il service worker le legge per comporre l'avviso
@@ -4394,7 +4577,7 @@ function scadDates(items, giorni){
   var t = dispToday(), set = {};
   items.forEach(function(it){
     if(it.left === null) return;
-    var s = dispExpiry(it.v).s;
+    var s = it.s;
     [dispAddDays(s, -giorni), s].forEach(function(d){ if(d >= t) set[d] = 1; });
     if(it.left <= giorni && it.left >= 0) set[t] = 1;
   });
@@ -4409,7 +4592,7 @@ function scadAggiornaOra(){
   var o = scadSettings(), items = dispItems().filter(function(it){ return it.left !== null; });
   var soon = items.filter(function(it){ return it.left <= o.giorni; }).length;
   idbPut('scadenze', {on: scadOn(), giorni: o.giorni,
-    items: items.map(function(it){ return {n: String(it.v.n || it.k), s: dispExpiry(it.v).s, z: it.z}; })});
+    items: items.map(function(it){ return {n: String(it.v.n || it.k) + (it.q > 1 ? ' \u00d7' + it.q : ''), s: it.s, z: it.z}; })});
   try{
     if(navigator.setAppBadge && scadOn()){ if(soon) navigator.setAppBadge(soon).catch(function(){}); else navigator.clearAppBadge().catch(function(){}); }
   }catch(e){}
