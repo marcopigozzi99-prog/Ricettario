@@ -1571,6 +1571,17 @@ html.dark .disp-chip.bad small{color:#FF7B73;}
 .disp-addbtn{display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;}
 .disp-addbtn .ico{width:20px;height:20px;flex:0 0 20px;}
 .disp-qty .btn-ghost{border:1px solid var(--line) !important;color:var(--ink) !important;}
+.pw-row{padding:8px 2px;border-top:1px solid var(--line);}
+.disp-alert .pw-row:nth-child(2){border-top:none;}
+.pw-row p{margin:0 0 8px;font-size:15px;line-height:1.45;color:var(--ink);}
+.pw-btns{display:flex;flex-wrap:wrap;gap:8px;}
+.pw-btns .chip{display:inline-flex;align-items:center;gap:6px;font-size:14px;touch-action:manipulation;}
+.pw-btns .chip .ico{width:15px;height:15px;}
+.disp-cookrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);}
+.disp-cookrow input{width:22px;height:22px;flex:0 0 22px;}
+.disp-cookrow span{display:flex;flex-direction:column;font-size:16px;}
+.disp-cookrow small{font-size:13px;color:var(--ink-soft);}
+.disp-sheet .disp-cookrow + .btn-primary{margin-top:14px;}
 </style>
 </head>
 <body>
@@ -1597,7 +1608,7 @@ var CHAPTERS = DATA.chapters;
 var APP_VERSION = '2.3.0';
 var COPYRIGHT_NOTE = '\u00a9 Marco Pigozzi \u2013 versione web del libro \u2018Il nostro ricettario\u2019 (testi e immagini realizzati con l\u2019ausilio dell\u2019IA)';
 var VERSION_LOG = [
-  {v:'2.3.0', note:'Nuova dispensa al posto del Frigo, nella barra in basso: ogni confezione ha la sua etichetta (frigo, freezer o lunga conservazione), la quantit\u00e0 e la scadenza: un pacco di sovracosce in frigo e gli altri in freezer. Se non segni la data, l\u2019app la stima e tu puoi correggerla; in freezer la scadenza si allunga, quando scongeli si accorcia. Puoi segnare i prodotti aperti e vedere quanti ne usi e quanti ne butti ogni mese. In alto trovi \u201cDa usare presto\u201d e puoi attivare gli avvisi sul telefono (su iPhone serve l\u2019app sulla schermata Home).'},
+  {v:'2.3.0', note:'Nuova dispensa al posto del Frigo, nella barra in basso: ogni confezione ha la sua etichetta (frigo, freezer o lunga conservazione), la quantit\u00e0 e la scadenza: un pacco di sovracosce in frigo e gli altri in freezer. Se non segni la data, l\u2019app la stima e tu puoi correggerla; in freezer la scadenza si allunga, quando scongeli si accorcia. Puoi segnare i prodotti aperti e vedere quanti ne usi e quanti ne butti ogni mese. Il piano ti avvisa se un ingrediente scade prima del giorno del piatto (e lo rimette nella spesa), e dalla ricetta \u201cL\u2019ho cucinato\u201d toglie dalla dispensa le confezioni usate. In alto trovi \u201cDa usare presto\u201d e puoi attivare gli avvisi sul telefono (su iPhone serve l\u2019app sulla schermata Home).'},
   {v:'2.2.0', note:'Dispensa pi\u00f9 sensata: le varianti dello stesso prodotto sono una voce sola (acqua fredda, calda o tiepida \u00e8 sempre acqua; sale fino \u00e8 sale, mentre il sale grosso resta a parte; olio evo \u00e8 olio extravergine d\u2019oliva; zucchina e zucchine sono la stessa cosa). L\u2019acqua non compare mai nella lista della spesa. La lista \u201cSempre in casa\u201d \u00e8 divisa per reparti e si pu\u00f2 cercare. I prodotti che Jarvis legge dallo scontrino (es. \u201czucchine bio\u201d, \u201colio evo 1l\u201d) vengono riconosciuti come gli ingredienti delle ricette.'},
   {v:'2.1.0', note:'La dispensa ora ha due parti: \u201cComprato di recente\u201d, con la data della spesa, e \u201cSempre in casa\u201d. I prodotti comprati non compaiono nella lista della spesa; i freschi dopo 7 giorni ti chiedono se ci sono ancora. Jarvis pu\u00f2 aggiungerli da solo leggendo la foto dello scontrino. In \u201cSvuota il frigo\u201d un tasto sceglie da solo quello che hai comprato.'},
   {v:'2.0.2', note:'In fondo alla pagina Io e in \u201cPrivacy e dati\u201d trovi la nota sui diritti: l\u2019app \u00e8 la versione web del libro \u201cIl nostro ricettario\u201d di Marco Pigozzi, con testi e immagini realizzati con l\u2019ausilio dell\u2019IA. Le \u201cCr\u00eapes base 1-2-3\u201d si chiamano ora \u201cCr\u00eapes dolci e salate\u201d: preferiti, piano e note restano al loro posto. Entrare in una famiglia \u00e8 ora pi\u00f9 sicuro: serve il codice invito valido.'},
@@ -2855,11 +2866,12 @@ function pantryIndex(){
   });
   return idx;
 }
-function isPantryStaple(rest, idx){
+/* date (facoltativa): il giorno del piano in cui serve. Se tutte le confezioni scadono prima, torna nella spesa. */
+function isPantryStaple(rest, idx, date){
   idx = idx || pantryIndex();
   var p = ingredientParts(rest);
   if(!p.parts.length) return false;
-  var has = function(n){ var k = normalize(n); return !!ALWAYS_HOME[k] || pantryOn(idx[k]); };
+  var has = function(n){ var k = normalize(n); return !!ALWAYS_HOME[k] || (pantryOn(idx[k]) && (!date || dispLastsUntil(idx[k], date))); };
   return p.any ? p.parts.some(has) : p.parts.every(has);
 }
 var KNOWN_GROUPS = null;
@@ -3006,7 +3018,7 @@ function buildShoppingList(lines){
     var txt = item.text, recipeTitle = item.recipeTitle;
     var p = parseQtyPrefix(txt);
     var rest = p.rest || txt.trim();
-    if(isPantryStaple(rest, idx)) return;
+    if(isPantryStaple(rest, idx, item.date)) return;
     var unit = extractUnitType(rest);
     var canonName = canonicalIngredientName(rest);
     var k = (unit||'count') + '|' + normalize(canonName);
@@ -3930,6 +3942,10 @@ function renderRecipe(cnum, rnum){
     }
   }
 
+  if(dispMatchRecipe(r).length){
+    html += '<div class="form-wrap" style="padding-top:4px;"><button class="btn-ghost" onclick="dispCucinato('+cnum+','+rnum+')">'+ico('check')+' L\u2019ho cucinato: aggiorna la dispensa</button></div>';
+  }
+
   if(r.custom){
     html += '<div class="form-wrap" style="padding-top:0;"><button class="danger-btn" onclick="removeCustomRecipe('+r.num+',event)">Elimina questa ricetta</button></div>';
   }
@@ -4025,6 +4041,7 @@ function renderPiano(){
   html += '<div class="settings-row" onclick="toggleStagione()">'+
     '<div class="sr-main"><div class="sr-t">Preferisci i piatti di stagione</div><div class="sr-d">'+(stagioneOn() ? 'Attivo: ora \u00e8 '+SEASON_NAMES[currentSeasonCode()]+', il piano sceglie piatti adatti' : 'Disattivato: il piano pesca da tutte le ricette')+'</div></div>'+
     '<div class="switch '+(stagioneOn()?'on':'')+'"><div class="knob"></div></div></div>';
+  html += pianoScadenzeHtml();
   html += pianoStatsHtml();
   PIANO_DAYS.forEach(function(day){
     html += '<div class="week-label">'+day.label+'</div>';
@@ -4190,7 +4207,8 @@ function renderSpesa(){
     var found = recipeByNums(a.cnum, a.rnum);
     if(found){
       recipeNames.push(found.recipe.title);
-      found.recipe.ingredients.forEach(function(ing){ lines.push({text:ing, recipeTitle:found.recipe.title}); });
+      var sd = pianoSlotDate(slot);
+      found.recipe.ingredients.forEach(function(ing){ lines.push({text:ing, recipeTitle:found.recipe.title, date:sd}); });
     }
   });
   var items = buildShoppingList(lines);
@@ -4499,9 +4517,149 @@ window.dispSplit = function(z){
 };
 window.dispCloseEdit = function(){
   var el = document.getElementById('dispEdit'); if(el) el.remove();
-  dispEditKey = null; dispEd = null; dispNewState = null;
+  dispEditKey = null; dispEd = null; dispNewState = null; dispCook = null;
 };
 function dispCloseEdit(){ window.dispCloseEdit(); }
+/* ---------- piano e dispensa ----------
+   Il piano non ha date: ogni giorno vale come il prossimo con quel nome (oggi compreso). */
+var DAYIDX = {dom:0, lun:1, mar:2, mer:3, gio:4, ven:5, sab:6};
+var DAYNAMES = ['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'];
+var DAYKEY_BY_IDX = ['dom','lun','mar','mer','gio','ven','sab'];
+function pianoSlotDate(slot){
+  var dk = String(slot || '').split('-')[0];
+  if(!(dk in DAYIDX)) return '';
+  return dispAddDays(dispToday(), (DAYIDX[dk] - new Date().getDay() + 7) % 7);
+}
+function dayIdxOf(date){ var p = String(date).split('-'); return new Date(+p[0], +p[1]-1, +p[2]).getDay(); }
+function fmtDayName(date){
+  var l = dispDiff(dispToday(), date);
+  if(l === 0) return 'oggi';
+  if(l === 1) return 'domani';
+  return DAYNAMES[dayIdxOf(date)] + ' ' + (+String(date).split('-')[2]);
+}
+/* c'è almeno una confezione buona fino a quel giorno? */
+function dispLastsUntil(v, date){
+  if(v === true || !dispIsBought(v)) return true;
+  return dispLots(v).some(function(l){ var x = lotExpiry(l, v.n); return !x || x.s >= date; });
+}
+/* prodotti comprati della dispensa che una ricetta usa: chiavi della dispensa */
+function dispMatchRecipe(recipe){
+  var byKey = {};
+  Object.keys(dispensa).forEach(function(k){
+    var v = dispensa[k]; if(!dispIsBought(v)) return;
+    byKey[k] = k;
+    var bk = boughtKey(v.n || k); if(bk) byKey[bk] = k;
+    ingredientParts(v.n || k).parts.forEach(function(n){ byKey[normalize(n)] = k; });
+  });
+  var out = [], seen = {};
+  (recipe && recipe.ingredients || []).forEach(function(ing){
+    var m = NUM_RE.exec(ing), rest = m ? m[2].trim() : String(ing).trim();
+    ingredientParts(rest).parts.forEach(function(n){
+      var k = byKey[normalize(n)] || byKey[boughtKey(n)];
+      if(k && !seen[k]){ seen[k] = 1; out.push(k); }
+    });
+  });
+  return out;
+}
+/* piatti del piano con un ingrediente che scade prima del giorno in cui lo cucini */
+function pianoScadenze(){
+  var out = [];
+  Object.keys(piano).forEach(function(slot){
+    var a = piano[slot], f = a && !a.special && !a.customText ? recipeByNums(a.cnum, a.rnum) : null;
+    if(!f) return;
+    var date = pianoSlotDate(slot); if(!date) return;
+    dispMatchRecipe(f.recipe).forEach(function(k){
+      var v = dispensa[k];
+      if(!dispIsBought(v) || dispIsStale(v) || dispLastsUntil(v, date)) return;
+      var last = '', fridge = false;
+      dispLots(v).forEach(function(l){
+        var x = lotExpiry(l, v.n); if(!x || x.s < dispToday()) return;
+        if(x.s > last) last = x.s;
+        if(l.z === 'f') fridge = true;
+      });
+      if(!last) return;
+      out.push({slot:slot, date:date, k:k, v:v, title:f.recipe.title, exp:last, fridge:fridge});
+    });
+  });
+  return out.sort(function(a, b){ return a.date.localeCompare(b.date) || a.exp.localeCompare(b.exp); });
+}
+function pianoScadenzeHtml(){
+  var list = pianoScadenze();
+  if(!list.length) return '';
+  return '<div class="disp-alert" style="margin-top:4px;"><div class="disp-alert-t">'+ico('clock')+' Attenzione alle scadenze</div>'+
+    list.map(function(w){
+      var meal = w.slot.split('-')[1], target = DAYKEY_BY_IDX[dayIdxOf(w.exp)] + '-' + meal;
+      return '<div class="pw-row"><p>'+esc(w.v.n || w.k).replace(/^./, function(c){ return c.toUpperCase(); })+' scade <b>'+esc(fmtDayName(w.exp))+'</b>, ma <b>'+esc(w.title)+'</b> è <b>'+esc(fmtDayName(w.date))+'</b>.</p>'+
+        '<div class="pw-btns"><button class="chip" onclick="pianoSposta(\''+w.slot+'\',\''+target+'\')">Sposta a '+esc(fmtDayName(w.exp))+'</button>'+
+        (w.fridge ? '<button class="chip" onclick="dispCongela(\''+jsq(w.k)+'\')">'+ico('snow')+'Mettilo in freezer</button>' : '')+'</div></div>';
+    }).join('')+'</div>';
+}
+/* scambia due pasti del piano */
+window.pianoSposta = function(from, to){
+  if(from === to || !piano[from]) return;
+  if(typeof snapshotPiano === 'function') snapshotPiano();
+  var a = piano[from], b = piano[to];
+  piano[to] = a; if(b) piano[from] = b; else delete piano[from];
+  savePiano(); render();
+};
+/* le confezioni in frigo vanno in freezer: la scadenza si allunga */
+window.dispCongela = function(k){
+  var v = dispensa[k]; if(!dispIsBought(v)) return;
+  var lots = dispLots(v).slice(), t = dispToday();
+  lots.forEach(function(l){
+    var x = lotExpiry(l, v.n);
+    if(l.z === 'f' && (!x || x.s >= t)){ l.z = 'c'; l.s = dispAddDays(t, dispShelfDays(v.n, 'c')); l.e = 1; delete l.o; }
+  });
+  v.lotti = lots; dispFix(k); saveDispensa(); render();
+};
+
+/* ---- "L'ho cucinato": una confezione in meno per ogni ingrediente usato ---- */
+var dispCook = null;
+function dispLotToUse(v){
+  var t = dispToday(), best = -1, bs = null;
+  dispLots(v).forEach(function(l, i){
+    var x = lotExpiry(l, v.n), s = x ? x.s : NO_EXPIRY;
+    var key = (s >= t ? '0' : '1') + s;            /* prima le buone, la più vicina a scadere */
+    if(bs === null || key < bs){ bs = key; best = i; }
+  });
+  return best;
+}
+window.dispCucinato = function(cnum, rnum){
+  var f = recipeByNums(cnum, rnum); if(!f) return;
+  var ks = dispMatchRecipe(f.recipe); if(!ks.length) return;
+  dispCook = {title:f.recipe.title, sel:{}, ks:ks};
+  ks.forEach(function(k){ dispCook.sel[k] = !dispIsStale(dispensa[k]); });
+  dispDrawCook();
+};
+function dispDrawCook(){
+  var c = dispCook; if(!c) return;
+  dispSheet('<h2 id="dispEditT">Hai cucinato '+esc(c.title)+'</h2>'+
+    '<p class="disp-sub">Tolgo una confezione di quello che hai usato. Togli la spunta a quello che non hai usato.</p>'+
+    c.ks.map(function(k){
+      var v = dispensa[k]; if(!v) return '';
+      var lots = dispLots(v), l = lots[dispLotToUse(v)] || {}, tot = 0;
+      lots.forEach(function(x){ tot += (x.q || 1); });
+      return '<label class="disp-cookrow"><input type="checkbox" '+(c.sel[k] ? 'checked' : '')+' onchange="dispCook.sel[\''+jsq(k)+'\']=this.checked">'+
+        '<span><b>'+esc(v.n || k)+'</b><small>'+(ZONE_BY[l.z] ? esc(ZONE_BY[l.z].short) + ' · ' : '')+'ne hai '+tot+(tot === 1 ? ' confezione' : ' confezioni')+'</small></span></label>';
+    }).join('')+
+    '<button class="btn-primary" onclick="dispCookSave()">Aggiorna la dispensa</button>'+
+    '<button class="btn-ghost disp-cancel" onclick="dispCloseEdit()">Annulla</button>');
+}
+window.dispCookSave = function(){
+  var c = dispCook; if(!c) return dispCloseEdit();
+  var n = 0;
+  c.ks.forEach(function(k){
+    var v = dispensa[k]; if(!c.sel[k] || !dispIsBought(v)) return;
+    var lots = dispLots(v).slice(), i = dispLotToUse(v); if(i < 0) return;
+    lots[i].q = (lots[i].q || 1) - 1;
+    v.lotti = lots; dispFix(k); n++;
+  });
+  if(n){ dispCount('u', n); saveDispensa(); }
+  dispCook = null; dispCloseEdit();
+  dispensaMsg = n ? 'Dispensa aggiornata: ' + n + (n === 1 ? ' confezione usata.' : ' confezioni usate.') : '';
+  if(n) nav('#/dispensa');
+};
+
 function renderStaples(){
   var html = '<div class="formnote">Gli ingredienti spuntati qui non compariranno mai nella lista della spesa, anche se una ricetta li richiede. Le varianti dello stesso prodotto sono una voce sola (acqua fredda o tiepida → acqua; sale fino → sale; olio evo → olio extravergine d’oliva). L’acqua non serve spuntarla: non te la chiede mai.</div>';
   html += '<form class="form-wrap" style="padding-bottom:8px;" onsubmit="return addDispensaCustom(event)">'+
