@@ -1605,9 +1605,10 @@ var DATA = JSON.parse(document.getElementById('data').textContent);
 var CHAPTERS = DATA.chapters;
 
 /* ---------- versione app ---------- */
-var APP_VERSION = '2.3.2';
+var APP_VERSION = '2.3.3';
 var COPYRIGHT_NOTE = '\u00a9 Marco Pigozzi \u2013 versione web del libro \u2018Il nostro ricettario\u2019 (testi e immagini realizzati con l\u2019ausilio dell\u2019IA)';
 var VERSION_LOG = [
+  {v:'2.3.3', note:'Famiglia: se due telefoni cambiano la spesa, il piano, la dispensa o i preferiti quasi nello stesso momento, ora si tengono le modifiche di tutti e due (prima vinceva l\u2019ultimo e l\u2019altra modifica spariva).'},
   {v:'2.3.2', note:'Dosi pi\u00f9 giuste quando cambi le persone: niente pi\u00f9 \u201c0 uovo\u201d (diventa \u00bd uovo), 1 kg per 4 diventa 250 g per 1, grammi arrotondati a cifre comode e \u201c1 cucchiaio\u201d al singolare. Si legge \u201c1 persona\u201d. Sotto le ricette senza foto resta solo \u201cFoto in arrivo\u201d.'},
   {v:'2.3.1', note:'Correzioni nella dispensa: i pulsanti rapidi della scadenza (Oggi, Domani, 1 settimana\u2026) ora funzionano; in \u201cL\u2019ho cucinato\u201d togliere la spunta a un ingrediente lo lascia davvero in dispensa; la lista \u201cSempre in casa\u201d resta aperta mentre spunti gli ingredienti.'},
   {v:'2.3.0', note:'Nuova dispensa al posto del Frigo, nella barra in basso: ogni confezione ha la sua etichetta (frigo, freezer o lunga conservazione), la quantit\u00e0 e la scadenza: un pacco di sovracosce in frigo e gli altri in freezer. Se non segni la data, l\u2019app la stima e tu puoi correggerla; in freezer la scadenza si allunga, quando scongeli si accorcia. Puoi segnare i prodotti aperti e vedere quanti ne usi e quanti ne butti ogni mese. Il piano ti avvisa se un ingrediente scade prima del giorno del piatto (e lo rimette nella spesa), e dalla ricetta \u201cL\u2019ho cucinato\u201d toglie dalla dispensa le confezioni usate. In alto trovi \u201cDa usare presto\u201d e puoi attivare gli avvisi sul telefono (su iPhone serve l\u2019app sulla schermata Home).'},
@@ -6406,22 +6407,97 @@ function syncSchedule(ms){
   if(syncMem.flushT) clearTimeout(syncMem.flushT);
   syncMem.flushT = setTimeout(function(){ syncMem.flushT = null; syncFlush().catch(function(){}); }, ms);
 }
-function syncPushDoc(n){
-  var raw = syncLocalRaw(n);
-  if(raw === null || raw === undefined){ delete SYNC.pending[n]; syncSave(); return Promise.resolve(false); }
-  var ts = Date.now();
+/* ---- unione delle modifiche fatte su due telefoni ----
+   Ogni dato si salva intero. Prima di salvarlo si guarda se nel frattempo un altro telefono
+   l'ha cambiato: in quel caso si uniscono le due versioni voce per voce (un pasto del piano,
+   una riga della spesa, un prodotto della dispensa, un preferito...). Per sapere chi ha cambiato
+   cosa si tiene la "base", cioè l'ultima versione scambiata con la famiglia. */
+var LS_SYNC_BASE = 'ricettario_sync_base_v1';
+var SYNC_BASE = (function(){
+  var o = null; try{ o = JSON.parse(lsGet(LS_SYNC_BASE) || 'null'); }catch(e){ o = null; }
+  if(!o || typeof o !== 'object' || Array.isArray(o) || !o.d || typeof o.d !== 'object') o = {fid:null, d:{}};
+  return o;
+})();
+function syncBaseOf(n){ return (SYNC.seen[n] && SYNC_BASE.fid === SYNC.fid && typeof SYNC_BASE.d[n] === 'string') ? SYNC_BASE.d[n] : null; }
+function syncSetBase(n, raw){
+  if(SYNC_BASE.fid !== SYNC.fid) SYNC_BASE = {fid:SYNC.fid, d:{}};
+  SYNC_BASE.d[n] = raw;
+  try{ localStorage.setItem(LS_SYNC_BASE, JSON.stringify(SYNC_BASE)); }catch(e){}
+}
+function syncParse(raw){ try{ return JSON.parse(raw); }catch(e){ return undefined; } }
+function syncIsObj(x){ return !!x && typeof x === 'object' && !Array.isArray(x); }
+/* base: ultima versione comune (può mancare), local: questo telefono, remote: la famiglia.
+   Senza base vince questo telefono, come prima. */
+function syncMerge(baseRaw, localRaw, remoteRaw){
+  var l = syncParse(localRaw), r = syncParse(remoteRaw), b = baseRaw == null ? r : syncParse(baseRaw), J = JSON.stringify;
+  if(r == null) return localRaw;
+  if(l == null) return remoteRaw;
+  if(syncIsObj(l) && syncIsObj(r)){
+    if(!syncIsObj(b)) b = r;
+    var out = {}, keys = Object.keys(r).concat(Object.keys(l), Object.keys(b));
+    keys.forEach(function(k){
+      if(k in out) return;
+      var v = J(l[k]) !== J(b[k]) ? l[k] : r[k];
+      if(v !== undefined) out[k] = v;
+    });
+    return J(out);
+  }
+  if(Array.isArray(l) && Array.isArray(r)){
+    if(!Array.isArray(b)) b = r;
+    var id = function(x){ return syncIsObj(x) && x.id != null ? 'id:' + x.id : J(x); };
+    var bm = {}, lm = {}, res = [], seen = {};
+    b.forEach(function(x){ bm[id(x)] = x; }); l.forEach(function(x){ lm[id(x)] = x; });
+    r.forEach(function(x){
+      var k = id(x); if(seen[k]) return;
+      if((k in bm) && !(k in lm)) return;                       /* tolto su questo telefono */
+      seen[k] = 1;
+      res.push((k in lm) && J(lm[k]) !== J(bm[k]) ? lm[k] : x);
+    });
+    l.forEach(function(x){ var k = id(x); if(!seen[k] && !(k in bm)){ seen[k] = 1; res.push(x); } });  /* aggiunto qui */
+    return J(res);
+  }
+  return localRaw;
+}
+function syncPreconditionFailed(e){ var st = (e && e.fb && e.fb.status) || ''; return /FAILED_PRECONDITION|ALREADY_EXISTS|ABORTED|NOT_FOUND/.test(st) || (e && e.status === 409); }
+function syncPushDoc(n, tries){
+  var pend0 = SYNC.pending[n];
   var base = 'families/' + SYNC.fid + '/state/';
-  return fsCommit([
-    {update:{name:fsName(base + n), fields:{json:fsStr(raw), ts:fsInt(ts), by:fsStr(SYNC.uid)}}},
-    {update:{name:fsName(base + 'meta'), fields:{updated:{mapValue:{fields:(function(){ var o = {}; o[n] = fsInt(ts); return o; })()}}}}, updateMask:{fieldPaths:['updated.' + n]}}
-  ]).then(function(){ SYNC.seen[n] = ts; delete SYNC.pending[n]; syncSave(); return true; });
+  return fsGet(base + n).then(function(doc){
+    var raw = syncLocalRaw(n);
+    if(raw === null || raw === undefined){ delete SYNC.pending[n]; syncSave(); return false; }
+    var rts = doc ? (fsField(doc, 'ts') || 0) : 0;
+    if(doc && rts > (SYNC.seen[n] || 0)){
+      /* un altro telefono l'ha cambiato da quando l'abbiamo visto: unisco */
+      var rraw = fsField(doc, 'json');
+      if(typeof rraw === 'string'){
+        var merged = syncMerge(syncBaseOf(n), raw, rraw);
+        if(merged !== raw){ syncApply(n, merged); syncMem.merged = true; }
+        raw = merged;
+      }
+    }
+    var ts = Math.max(Date.now(), rts + 1);
+    /* si salva solo se nessuno l'ha cambiato nel frattempo, altrimenti si riprova */
+    var pre = (doc && doc.updateTime) ? {updateTime:doc.updateTime} : {exists:false};
+    return fsCommit([
+      {update:{name:fsName(base + n), fields:{json:fsStr(raw), ts:fsInt(ts), by:fsStr(SYNC.uid)}}, currentDocument:pre},
+      {update:{name:fsName(base + 'meta'), fields:{updated:{mapValue:{fields:(function(){ var o = {}; o[n] = fsInt(ts); return o; })()}}}}, updateMask:{fieldPaths:['updated.' + n]}}
+    ]).then(function(){
+      SYNC.seen[n] = ts; syncSetBase(n, raw);
+      if(SYNC.pending[n] === pend0) delete SYNC.pending[n];      /* cambiato ancora mentre salvavo: resta da mandare */
+      syncSave(); return true;
+    }, function(e){
+      if(syncPreconditionFailed(e) && (tries || 0) < 3) return syncPushDoc(n, (tries || 0) + 1);
+      throw e;
+    });
+  });
 }
 function syncFlush(){
   if(!syncActive()) return Promise.resolve();
   var names = Object.keys(SYNC.pending).filter(function(n){ return SYNC_DOCS[n]; });
   var chain = Promise.resolve();
-  names.forEach(function(n){ chain = chain.then(function(){ return syncPushDoc(n); }); });
-  return chain.then(function(){ syncMem.err = ''; syncMem.online = true; SYNC.last = Date.now(); syncSave(); })
+  names.forEach(function(n){ chain = chain.then(function(){ return SYNC.pending[n] ? syncPushDoc(n) : false; }); });
+  return chain.then(function(){ syncMem.err = ''; syncMem.online = true; SYNC.last = Date.now(); syncSave();
+      if(syncMem.merged){ syncMem.merged = false; syncRefreshUI(); } })
     .catch(function(e){ syncFail(e); throw e; });
 }
 function syncFail(e){
@@ -6440,9 +6516,7 @@ function syncPull(first){
     Object.keys(SYNC_DOCS).forEach(function(n){
       var rts = upd[n] && upd[n].integerValue ? parseInt(upd[n].integerValue, 10) : 0;
       var seen = SYNC.seen[n] || 0;
-      var pend = SYNC.pending[n] || 0;
       if(rts && rts > seen){
-        if(pend && pend > rts && !first) return;          /* modifica locale più recente: vince, verrà caricata */
         todo.push({n:n, ts:rts});
       } else if(!rts && first){
         if(syncLocalRaw(n) !== null) push.push(n);         /* la famiglia non ha ancora questo dato */
@@ -6453,9 +6527,16 @@ function syncPull(first){
     todo.forEach(function(t){
       chain = chain.then(function(){
         return fsGet(base + t.n).then(function(doc){
-          var raw = doc ? fsField(doc, 'json') : null;
-          if(typeof raw === 'string'){ syncApply(t.n, raw); changed = true; }
-          SYNC.seen[t.n] = t.ts; delete SYNC.pending[t.n];
+          var raw = doc ? fsField(doc, 'json') : null, dts = (doc && fsField(doc, 'ts')) || t.ts;
+          if(dts <= (SYNC.seen[t.n] || 0)) return;           /* nel frattempo l'ho già visto (o salvato io) */
+          /* modifiche di questo telefono non ancora mandate: si uniscono a quelle della famiglia */
+          var merge = !first && !!SYNC.pending[t.n];
+          if(typeof raw === 'string'){
+            var local = syncLocalRaw(t.n), put = merge ? syncMerge(syncBaseOf(t.n), local, raw) : raw;
+            if(put !== local){ syncApply(t.n, put); changed = true; }
+            SYNC.seen[t.n] = dts; syncSetBase(t.n, raw);
+          } else SYNC.seen[t.n] = dts;
+          if(!merge) delete SYNC.pending[t.n];
         });
       });
     });
