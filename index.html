@@ -1605,9 +1605,10 @@ var DATA = JSON.parse(document.getElementById('data').textContent);
 var CHAPTERS = DATA.chapters;
 
 /* ---------- versione app ---------- */
-var APP_VERSION = '2.3.1';
+var APP_VERSION = '2.3.2';
 var COPYRIGHT_NOTE = '\u00a9 Marco Pigozzi \u2013 versione web del libro \u2018Il nostro ricettario\u2019 (testi e immagini realizzati con l\u2019ausilio dell\u2019IA)';
 var VERSION_LOG = [
+  {v:'2.3.2', note:'Dosi pi\u00f9 giuste quando cambi le persone: niente pi\u00f9 \u201c0 uovo\u201d (diventa \u00bd uovo), 1 kg per 4 diventa 250 g per 1, grammi arrotondati a cifre comode e \u201c1 cucchiaio\u201d al singolare. Si legge \u201c1 persona\u201d. Sotto le ricette senza foto resta solo \u201cFoto in arrivo\u201d.'},
   {v:'2.3.1', note:'Correzioni nella dispensa: i pulsanti rapidi della scadenza (Oggi, Domani, 1 settimana\u2026) ora funzionano; in \u201cL\u2019ho cucinato\u201d togliere la spunta a un ingrediente lo lascia davvero in dispensa; la lista \u201cSempre in casa\u201d resta aperta mentre spunti gli ingredienti.'},
   {v:'2.3.0', note:'Nuova dispensa al posto del Frigo, nella barra in basso: ogni confezione ha la sua etichetta (frigo, freezer o lunga conservazione), la quantit\u00e0 e la scadenza: un pacco di sovracosce in frigo e gli altri in freezer. Se non segni la data, l\u2019app la stima e tu puoi correggerla; in freezer la scadenza si allunga, quando scongeli si accorcia. Puoi segnare i prodotti aperti e vedere quanti ne usi e quanti ne butti ogni mese. Il piano ti avvisa se un ingrediente scade prima del giorno del piatto (e lo rimette nella spesa), e dalla ricetta \u201cL\u2019ho cucinato\u201d toglie dalla dispensa le confezioni usate. In alto trovi \u201cDa usare presto\u201d e puoi attivare gli avvisi sul telefono (su iPhone serve l\u2019app sulla schermata Home).'},
   {v:'2.2.0', note:'Dispensa pi\u00f9 sensata: le varianti dello stesso prodotto sono una voce sola (acqua fredda, calda o tiepida \u00e8 sempre acqua; sale fino \u00e8 sale, mentre il sale grosso resta a parte; olio evo \u00e8 olio extravergine d\u2019oliva; zucchina e zucchine sono la stessa cosa). L\u2019acqua non compare mai nella lista della spesa. La lista \u201cSempre in casa\u201d \u00e8 divisa per reparti e si pu\u00f2 cercare. I prodotti che Jarvis legge dallo scontrino (es. \u201czucchine bio\u201d, \u201colio evo 1l\u201d) vengono riconosciuti come gli ingredienti delle ricette.'},
@@ -1704,20 +1705,64 @@ function fmtNum(n){
   if(Math.abs(r - Math.round(r)) < 0.01) return String(Math.round(r));
   return String(r).replace('.', ',');
 }
+/* Dosi per un numero diverso di persone: grammi e millilitri si arrotondano a cifre comode,
+   sotto il chilo/litro si passa a grammi/millilitri, le cose che si contano non scendono mai a 0
+   (diventano ½ o ¼) e la parola dopo il numero va al singolare o al plurale. */
+var ING_SING = {cucchiai:'cucchiaio', cucchiaini:'cucchiaino', spicchi:'spicchio', uova:'uovo', zucchine:'zucchina',
+  fette:'fetta', fettine:'fettina', rametti:'rametto', cipolle:'cipolla', carote:'carota', noci:'noce', coste:'costa',
+  limoni:'limone', bustine:'bustina', patate:'patata', foglie:'foglia', filetti:'filetto', peperoni:'peperone',
+  mozzarelle:'mozzarella', pomodori:'pomodoro', cetrioli:'cetriolo', pomodorini:'pomodorino', melanzane:'melanzana',
+  pizzichi:'pizzico', rotoli:'rotolo', carciofi:'carciofo', tranci:'trancio', panini:'panino', bicchieri:'bicchiere',
+  petti:'petto', tuorli:'tuorlo', mele:'mela', cespi:'cespo', sovracosce:'sovracoscia', arance:'arancia',
+  finocchi:'finocchio', vasetti:'vasetto', bacche:'bacca', burrate:'burrata', scatolette:'scatoletta', litri:'litro',
+  sfoglie:'sfoglia', porzioni:'porzione', cosce:'coscia', bistecche:'bistecca', mazzetti:'mazzetto', cetriolini:'cetriolino',
+  cotolette:'cotoletta', albumi:'albume', orate:'orata', branzini:'branzino', confezioni:'confezione', tazze:'tazza',
+  foglioline:'fogliolina', spicchietti:'spicchietto', chili:'chilo', grammi:'grammo'};
+var ING_PLUR = {}; Object.keys(ING_SING).forEach(function(p){ ING_PLUR[ING_SING[p]] = p; });
+function fmtDec(n){ return String(n).replace('.', ','); }
+function fmtNum(n){
+  if(n >= 10) return String(Math.round(n));
+  var r = Math.round(n*2)/2; // mezzo più vicino
+  if(r <= 0) return n >= 0.2 ? '½' : '¼';
+  if(Math.abs(r - Math.round(r)) < 0.01) return String(Math.round(r));
+  return fmtDec(r);
+}
+function roundWeight(x){
+  var step = x < 10 ? 1 : x < 50 ? 5 : x < 300 ? 10 : x < 1000 ? 25 : 50;
+  return Math.max(1, Math.round(x / step) * step);
+}
+function scaleAmount(num, factor, rest){
+  var x = num * factor, m = /^(\S+)(.*)$/.exec(rest || ''), w = m ? m[1] : '', tail = m ? m[2] : '';
+  var lw = w.toLowerCase();
+  if(/^(g|gr|ml|cl)$/.test(lw)){
+    if(lw === 'cl'){ x *= 10; w = 'ml'; }
+    if(x >= 1000){ return {amt:fmtDec(Math.round(x/100)/10), rest:(w === 'ml' ? 'l' : 'kg') + tail}; }
+    return {amt:String(roundWeight(x)), rest:w + tail};
+  }
+  if(/^(kg|l|litri|litro|chili|chilo)$/.test(lw)){
+    if(x < 1){ return {amt:String(roundWeight(x*1000)), rest:(/^(kg|chil)/.test(lw) ? 'g' : 'ml') + tail}; }
+    return {amt:fmtDec(Math.round(x*10)/10), rest:rest};
+  }
+  var amt;
+  if(x < 0.375) amt = '¼';
+  else if(x < 0.75) amt = '½';
+  else amt = x >= 5 ? String(Math.round(x)) : fmtNum(x);
+  var one = amt === '1' || amt === '½' || amt === '¼';
+  if(one && ING_SING[lw]) w = ING_SING[lw];
+  else if(!one && ING_PLUR[lw]) w = ING_PLUR[lw];
+  return {amt:amt, rest:w + tail};
+}
 function scaleIngredientText(text, factor){
   if(factor === 1) return {amt:null, rest:text};
   var m = NUM_RE.exec(text);
   if(!m) return {amt:null, rest:text};
-  var num = parseFloat(m[1].replace(',', '.'));
-  var scaled = num * factor;
-  return {amt: fmtNum(scaled), rest: m[2]};
+  return scaleAmount(parseFloat(m[1].replace(',', '.')), factor, m[2]);
 }
 function ingredientHtml(text, factor){
   var m = NUM_RE.exec(text);
   if(!m){ return '<span class="txt">'+esc(text)+'</span>'; }
-  var num = parseFloat(m[1].replace(',', '.'));
-  var newNum = factor === 1 ? m[1] : fmtNum(num*factor);
-  return '<span class="txt"><span class="amt">'+esc(newNum)+'</span> '+esc(m[2])+'</span>';
+  var s = factor === 1 ? {amt:m[1], rest:m[2]} : scaleAmount(parseFloat(m[1].replace(',', '.')), factor, m[2]);
+  return '<span class="txt"><span class="amt">'+esc(s.amt)+'</span> '+esc(s.rest)+'</span>';
 }
 
 /* ---------- local persistence (localStorage: works once the page is
@@ -2249,7 +2294,7 @@ function photoPlaceholderHtml(cnum, title, key){
   return '<div class="recipe-photo-wrap ph" style="--h:'+hue+'" role="img" aria-label="Illustrazione segnaposto">'+
     '<span class="ph-g a">'+ico(g[0])+'</span><span class="ph-g b">'+ico(g[1])+'</span><span class="ph-g c">'+ico(g[2])+'</span>'+
     '<div class="ph-main">'+ico(recipeIconName(cnum, title))+'</div>'+
-    '<div class="ph-cap">Foto in arrivo'+(key ? ' \u00b7 photos/'+esc(key)+'.jpg' : '')+'</div></div>';
+    '<div class="ph-cap">Foto in arrivo</div></div>';
 }
 /* foto reale con ripiego sul segnaposto illustrato */
 function photoWrapHtml(cnum, title){
@@ -3192,7 +3237,7 @@ window.submitNewRecipe = function(ev){
   var recipe = {
     title:title,
     description:f.descrizione.value.trim(),
-    servingsLabel: servings ? ('Ingredienti per '+servings+' persone') : 'Ingredienti',
+    servingsLabel: servings ? ('Ingredienti per '+servings+(servings === 1 ? ' persona' : ' persone')) : 'Ingredienti',
     servings: servings,
     ingredients: ingredientiRaw,
     steps: stepsRaw,
@@ -3396,7 +3441,7 @@ window.steraNext = function(){ steraOffset++; render(); };
 function recipeMetaHtml(r){
   var m = [];
   if(r.time) m.push('<span>'+ico('clock')+esc(r.time)+'</span>');
-  if(r.servings) m.push('<span>'+ico('user')+esc(r.servings+' '+(r.servingsUnit||'persone'))+'</span>');
+  if(r.servings) m.push('<span>'+ico('user')+esc(r.servings+' '+(r.servingsUnit||(r.servings === 1 ? 'persona' : 'persone')))+'</span>');
   return m.join('');
 }
 function photoOrPlaceholder(cnum, title){
@@ -3815,7 +3860,7 @@ function renderChapter(cnum){
       var fav = isFav(c.num, r.num);
       var meta = [];
       if(r.time) meta.push(r.time);
-      if(r.servings) meta.push(r.servings+' '+(r.servingsUnit||'persone'));
+      if(r.servings) meta.push(r.servings+' '+(r.servingsUnit||(r.servings === 1 ? 'persona' : 'persone')));
       return '<button class="rrow" onclick="nav(\'#/c/'+c.num+'/r/'+r.num+'\')">'+
         (isCustom ? iconCell(c.num, r.title) : '<div class="rnum">'+r.num+'</div>')+
         '<div class="rmain"><div class="rt">'+esc(r.title)+'</div><div class="rmeta">'+meta.map(esc).join(' &middot; ')+'</div></div>'+
@@ -3872,7 +3917,7 @@ function renderRecipe(cnum, rnum){
   if(baseServings){
     html += '<div class="stepper">'+
       '<button onclick="setServings('+cnum+','+rnum+',-1,event)" aria-label="Meno persone">&#8722;</button>'+
-      '<div class="sval">'+ico('user')+' '+servings+' '+(r.servingsUnit||'persone')+'</div>'+
+      '<div class="sval">'+ico('user')+' '+servings+' '+(r.servingsUnit||(servings === 1 ? 'persona' : 'persone'))+'</div>'+
       '<button onclick="setServings('+cnum+','+rnum+',1,event)" aria-label="Pi\u00f9 persone">&#43;</button>'+
       '</div>';
   } else if(r.servingsLabel) {
@@ -5893,7 +5938,7 @@ function claudeRecipeFrom(x){
   var notes = [];
   if(x.note && String(x.note).trim()) notes.push({title:'Nota', level:1, text:String(x.note).trim(), items:[]});
   var sv = x.servings ? parseInt(x.servings, 10) : null;
-  return {title:String(x.title), description:String(x.description || ''), servingsLabel: sv ? ('Ingredienti per '+sv+' persone') : 'Ingredienti',
+  return {title:String(x.title), description:String(x.description || ''), servingsLabel: sv ? ('Ingredienti per '+sv+(sv === 1 ? ' persona' : ' persone')) : 'Ingredienti',
     servings: sv, ingredients:(x.ingredients || []).map(String), steps:(x.steps || []).map(String), time:String(x.time || ''), notes:notes, photo:null};
 }
 function claudeMark(id){
