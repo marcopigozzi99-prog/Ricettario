@@ -1605,9 +1605,10 @@ var DATA = JSON.parse(document.getElementById('data').textContent);
 var CHAPTERS = DATA.chapters;
 
 /* ---------- versione app ---------- */
-var APP_VERSION = '2.3.3';
+var APP_VERSION = '2.3.4';
 var COPYRIGHT_NOTE = '\u00a9 Marco Pigozzi \u2013 versione web del libro \u2018Il nostro ricettario\u2019 (testi e immagini realizzati con l\u2019ausilio dell\u2019IA)';
 var VERSION_LOG = [
+  {v:'2.3.4', note:'Ricerca pi\u00f9 furba: trova la ricetta anche se non scrivi le parole esatte. Ignora le parole come \u201ccon\u201d, \u201cdi\u201d, \u201calla\u201d (\u201cpasta con le zucchine\u201d funziona), perdona le doppie sbagliate (\u201cmozarella\u201d, \u201cgnochi\u201d), capisce \u201cun secondo di pesce\u201d, \u201cdolce\u201d, \u201ccontorno\u201d, \u201cveloce\u201d, e sa che gli spaghetti sono pasta e i ceci sono legumi. Se una parola non c\u2019\u00e8, mostra comunque le ricette che si avvicinano di pi\u00f9.'},
   {v:'2.3.3', note:'Famiglia: se due telefoni cambiano la spesa, il piano, la dispensa o i preferiti quasi nello stesso momento, ora si tengono le modifiche di tutti e due (prima vinceva l\u2019ultimo e l\u2019altra modifica spariva).'},
   {v:'2.3.2', note:'Dosi pi\u00f9 giuste quando cambi le persone: niente pi\u00f9 \u201c0 uovo\u201d (diventa \u00bd uovo), 1 kg per 4 diventa 250 g per 1, grammi arrotondati a cifre comode e \u201c1 cucchiaio\u201d al singolare. Si legge \u201c1 persona\u201d. Sotto le ricette senza foto resta solo \u201cFoto in arrivo\u201d.'},
   {v:'2.3.1', note:'Correzioni nella dispensa: i pulsanti rapidi della scadenza (Oggi, Domani, 1 settimana\u2026) ora funzionano; in \u201cL\u2019ho cucinato\u201d togliere la spunta a un ingrediente lo lascia davvero in dispensa; la lista \u201cSempre in casa\u201d resta aperta mentre spunti gli ingredienti.'},
@@ -3277,10 +3278,51 @@ window.copyExport = function(){
   }
 };
 
-/* ---------- ricerca tollerante (refusi, singolari/plurali) ---------- */
+/* ---------- ricerca tollerante (refusi, singolari/plurali, parole in più, sinonimi) ---------- */
 function wordsOf(s){
   return normalize(s).split(/[^a-z0-9]+/).filter(function(w){ return w.length >= 2; });
 }
+/* parole che non aiutano a trovare una ricetta ("pasta CON LE zucchine") */
+var SEARCH_STOP = {};
+('di a da in con su per tra fra il lo la i gli le l un uno una e ed o od al allo alla ai agli alle all del dello della dei degli delle dell '+
+ 'dal dallo dalla dai dagli dalle nel nello nella nei negli nelle sul sullo sulla sui sugli sulle col coi '+
+ 'qualcosa ricetta ricette piatto piatti fare cucinare voglio vorrei mi ci tipo come stile modo').split(' ').forEach(function(w){ SEARCH_STOP[w] = 1; });
+/* parole che vogliono dire anche altro: chi cerca "pasta" trova anche gli spaghetti */
+var SEARCH_SYN = {
+  pasta: 'spaghetti spaghettini bucatini penne pennette fusilli rigatoni linguine tagliatelle fettuccine pappardelle maccheroni paccheri orecchiette farfalle trofie mezze maniche ditalini tortiglioni conchiglie lasagne lasagna cannelloni tortellini ravioli gnocchi',
+  pesce: 'salmone tonno merluzzo orata branzino spigola gamberi gamberetti mazzancolle cozze vongole calamari seppie polpo acciughe alici sgombro trota baccala platessa nasello sogliola spada sardine surimi',
+  legumi: 'ceci fagioli lenticchie piselli fave cicerchie edamame',
+  zuppa: 'minestra minestrone vellutata crema passato brodo',
+  minestra: 'zuppa minestrone vellutata crema passato brodo',
+  formaggio: 'parmigiano grana pecorino mozzarella ricotta gorgonzola scamorza provola stracchino fontina emmental feta asiago taleggio burrata philadelphia',
+  carne: 'pollo tacchino manzo vitello maiale agnello coniglio salsiccia salsicce macinato macinata hamburger polpette bistecca',
+  macinato: 'macinata trita tritata',
+  sugo: 'salsa ragu passata pomodoro',
+  salsa: 'sugo',
+  verdure: 'verdura ortaggi zucchine melanzane peperoni carote spinaci broccoli cavolfiore asparagi funghi',
+  dolce: 'torta biscotti crostata dessert',
+  dessert: 'dolce torta biscotti',
+  uova: 'uovo frittata',
+  uovo: 'uova frittata',
+  riso: 'risotto',
+  risotto: 'riso',
+  patate: 'patata',
+  hamburger: 'burger',
+  burger: 'hamburger',
+  bimbi: 'bambini',
+  bambini: 'bimbi'
+};
+/* etichette per capitolo: "secondo di pesce", "un primo", "contorno" */
+var SEARCH_CHAPTER_TAGS = {
+  2: 'antipasto antipasti salato salati aperitivo',
+  3: 'primo primi pranzo lavoro schiscetta',
+  4: 'secondo secondi carne bianca',
+  5: 'secondo secondi carne rossa',
+  6: 'secondo secondi pesce',
+  7: 'legumi vegetariano vegetariana vegetariani',
+  8: 'contorno contorni verdure',
+  9: 'dolce dolci dessert merenda colazione'
+};
 function osaDistance(a, b){
   var al = a.length, bl = b.length, i, j;
   if(!al) return bl; if(!bl) return al;
@@ -3299,14 +3341,17 @@ function osaDistance(a, b){
   return d[al][bl];
 }
 function stemIt(w){ return w.length > 4 ? w.replace(/[aeio]$/, '') : w; }
+/* scheletro della parola: senza doppie e senza h ("mozarella"~"mozzarella", "gnochi"~"gnocchi") */
+function skelIt(w){ return w.replace(/h/g, '').replace(/(.)\1+/g, '$1'); }
 /* 2 = stessa radice (zucchina~zucchine), 3 = refuso, -1 = nessuna corrispondenza */
 function wordSimilarity(t, words){
   var tl = t.length;
   if(tl < 3) return -1;
-  var st = stemIt(t), best = -1, k = tl <= 3 ? 0 : (tl <= 7 ? 1 : 2);
+  var st = stemIt(t), sk = stemIt(skelIt(t)), best = -1, k = tl <= 3 ? 0 : (tl <= 7 ? 1 : 2);
   for(var i=0;i<words.length;i++){
     var w = words[i];
     if(st.length >= 3 && w.indexOf(st) === 0) return 2;
+    if(sk.length >= 3 && tl >= 4 && skelIt(w).indexOf(sk) === 0) return 2;
     if(k > 0 && Math.abs(w.length - tl) <= k + 2){
       var dd = Math.min(osaDistance(t, w), osaDistance(t, w.slice(0, tl)));
       if(dd <= k) best = 3;
@@ -3315,38 +3360,72 @@ function wordSimilarity(t, words){
   return best;
 }
 function itemWords(it){
-  if(!it._tw){ it._tw = wordsOf(it.title); it._aw = wordsOf(it.hay); }
+  if(!it._tw){
+    it._tw = wordsOf(it.title); it._aw = wordsOf(it.hay);
+    it._dw = wordsOf(it.desc || ''); it._gw = wordsOf(it.tags || '');
+  }
   return it;
 }
-/* punteggio basso = migliore; -1 = non corrisponde */
-function searchScore(it, tokens){
-  itemWords(it);
-  var titleN = normalize(it.title), worst = 0;
-  for(var i=0;i<tokens.length;i++){
-    var t = tokens[i], sc;
-    if(titleN.indexOf(t) !== -1) sc = 0;
-    else if(it.hay.indexOf(t) !== -1) sc = 1;
-    else {
-      var a = wordSimilarity(t, it._tw);
-      var b = a === -1 ? wordSimilarity(t, it._aw) : a;
-      if(b === -1) return -1;
-      if(b === 2) sc = (a === 2) ? 0.5 : 1.5;
-      else sc = (a === 3) ? 3 : 4;
+/* punteggio di una parola cercata in una ricetta: basso = migliore; -1 = non c'è */
+function tokenScore(it, t){
+  var titleN = ' ' + it._tw.join(' '), hayN = ' ' + it._aw.join(' ');
+  if(titleN.indexOf(' ' + t) !== -1) return 0;
+  if(hayN.indexOf(' ' + t) !== -1) return 1;
+  if(wordSimilarity(t, it._gw) !== -1) return 0.6;
+  if(titleN.indexOf(t) !== -1) return 0.8;
+  if(hayN.indexOf(t) !== -1) return 1.6;
+  var a = wordSimilarity(t, it._tw);
+  if(a === 2) return 0.5;
+  var b = wordSimilarity(t, it._aw);
+  if(b === 2) return 1.5;
+  var syn = SEARCH_SYN[t] || SEARCH_SYN[stemIt(t)];
+  if(!syn){ for(var key in SEARCH_SYN){ if(key.length >= 4 && osaDistance(t, key) <= 1){ syn = SEARCH_SYN[key]; break; } } }
+  if(syn){
+    var sw = syn.split(' ');
+    for(var i=0;i<sw.length;i++){
+      if(it._tw.indexOf(sw[i]) !== -1) return 1.3;
+      if(it._aw.indexOf(sw[i]) !== -1) return 1.8;
     }
-    if(sc > worst) worst = sc;
   }
-  return worst;
+  if(a === 3) return 3;
+  if(b === 3) return 4;
+  var c = wordSimilarity(t, it._dw);
+  if(c === 2 || (it.desc && it.desc.indexOf(t) !== -1)) return 2;
+  if(c === 3) return 4.5;
+  return -1;
+}
+/* punteggio della ricetta: basso = migliore; null = non corrisponde.
+   miss = quante parole cercate mancano (le ricette con qualche parola mancante vanno in "Forse cercavi") */
+function searchScore(it, tokens, phrase){
+  itemWords(it);
+  var worst = 0, sum = 0, miss = 0;
+  for(var i=0;i<tokens.length;i++){
+    var sc = tokenScore(it, tokens[i]);
+    if(sc < 0){ miss++; continue; }
+    if(sc > worst) worst = sc;
+    sum += sc;
+  }
+  var found = tokens.length - miss;
+  if(!found) return null;
+  if(miss && found < Math.ceil(tokens.length / 2)) return null;
+  var bonus = (phrase && normalize(it.title).indexOf(phrase) !== -1) ? -1 : 0;
+  return {sc: worst + sum / (10 * tokens.length) + bonus, miss: miss};
+}
+function searchTokens(q){
+  var all = wordsOf(q), tokens = all.filter(function(w){ return !SEARCH_STOP[w]; });
+  return tokens.length ? tokens : all;
 }
 function fuzzySearch(q, pool){
-  var tokens = wordsOf(q);
+  var tokens = searchTokens(q);
   if(!tokens.length) return {exact:[], similar:[]};
+  var phrase = tokens.length > 1 ? normalize(q).replace(/[^a-z0-9]+/g, ' ').trim() : '';
   var exact = [], similar = [];
   pool.forEach(function(it, idx){
-    var sc = searchScore(it, tokens);
-    if(sc < 0) return;
-    (sc <= 2 ? exact : similar).push({it:it, sc:sc, idx:idx});
+    var r = searchScore(it, tokens, phrase);
+    if(!r) return;
+    (r.miss === 0 && r.sc <= 2.5 ? exact : similar).push({it:it, sc:r.sc, miss:r.miss, idx:idx});
   });
-  var byScore = function(a,b){ return a.sc - b.sc || a.idx - b.idx; };
+  var byScore = function(a,b){ return a.miss - b.miss || a.sc - b.sc || a.idx - b.idx; };
   exact.sort(byScore); similar.sort(byScore);
   return {
     exact: exact.map(function(x){ return x.it; }),
@@ -3363,20 +3442,28 @@ function nameFuzzyMatch(name, nq){
 
 /* ---------- search index ---------- */
 var searchIndex = [];
+function searchTagsFor(cnum, r){
+  var tags = SEARCH_CHAPTER_TAGS[cnum] || '';
+  var secs = r.time ? parseDurationSeconds(r.time) : null;
+  if(secs && secs <= 20*60) tags += ' veloce veloci rapido rapida svelto';
+  return tags;
+}
 function buildSearchIndex(){
   searchIndex = [];
   CHAPTERS.forEach(function(c){
     c.recipes.forEach(function(r){
       searchIndex.push({
         cnum:c.num, rnum:r.num, ctitle:c.title, title:r.title,
-        hay: normalize(r.title + ' ' + r.ingredients.join(' '))
+        hay: normalize(r.title + ' ' + r.ingredients.join(' ')),
+        desc: normalize(r.description || ''), tags: searchTagsFor(c.num, r)
       });
     });
   });
   customRecipes.forEach(function(r){
     searchIndex.push({
       cnum:CUSTOM_CHAPTER_NUM, rnum:r.num, ctitle:'Le mie ricette', title:r.title,
-      hay: normalize(r.title + ' ' + r.ingredients.join(' '))
+      hay: normalize(r.title + ' ' + r.ingredients.join(' ')),
+      desc: normalize(r.description || ''), tags: searchTagsFor(0, r)
     });
   });
 }
@@ -4190,7 +4277,7 @@ function pickResultsHtml(slot, q, filterKey){
   var nq = normalize(q);
   var pool = pickerFilterPool(filterKey);
   var list = pool;
-  if(nq){ var fr = fuzzySearch(q, pool); list = fr.exact.concat(fr.similar); }
+  if(nq){ var fr = fuzzySearch(q, pool); list = fr.exact.concat(fr.similar.slice(0, 12)); }
   if(!list.length) return '<div class="empty">Nessuna ricetta trovata con questo filtro.</div>';
   return list.map(function(it){
     return '<button class="rrow" onclick="assignToPiano(\''+slot+'\','+it.cnum+','+it.rnum+')">'+
@@ -5478,7 +5565,7 @@ function renderSearch(q){
   }
   if(res.similar.length){
     html += '<div class="results-crumb">'+(res.exact.length ? 'Forse cercavi' : 'Nessun risultato esatto — forse cercavi')+'</div>';
-    html += '<div class="rlist">'+res.similar.slice(0, 12).map(searchRowHtml).join('')+'</div>';
+    html += '<div class="rlist">'+res.similar.slice(0, res.exact.length >= 5 ? 6 : 12).map(searchRowHtml).join('')+'</div>';
   }
   return html;
 }
