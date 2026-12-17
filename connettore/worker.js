@@ -6,7 +6,10 @@
    Avvisi di scadenza della dispensa (facoltativi): aggiungi nel Worker un Cron Trigger "0 7 * * *"
    (ogni mattina alle 8, ora italiana d'inverno). Il servizio riceve solo le DATE in cui c'è qualcosa
    in scadenza, mai i nomi dei prodotti, e quel giorno manda al telefono una "sveglia" senza contenuto:
-   il testo dell'avviso lo compone il telefono. Le chiavi per le notifiche le crea da solo, nel KV. */
+   il testo dell'avviso lo compone il telefono. Le chiavi per le notifiche le crea da solo, nel KV.
+   Promemoria serale di Formichina (facoltativo): aggiungi un secondo Cron Trigger "0 * * * *" (ogni ora).
+   Il servizio riceve solo l'indirizzo di notifica del telefono e l'ora scelta (18-23), mai cifre o spese:
+   a quell'ora (ora italiana) manda una "sveglia" vuota e il testo lo compone Formichina sul telefono. */
 
 const TTL = 60 * 60 * 24 * 180;           /* le ricette restano 180 giorni */
 const MAX_INBOX = 40;
@@ -144,6 +147,26 @@ async function pushRoute(request, env, sub){
     await env.RICETTARIO.put(id, JSON.stringify({endpoint, dates, at: new Date().toISOString().slice(0, 10)}), {expirationTtl: PUSH_TTL});
     return json({ok: true, giorni: dates.length});
   }
+  if(sub === 'sera' && (request.method === 'POST' || request.method === 'DELETE')){
+    /* promemoria serale di Formichina: solo indirizzo del telefono e ora */
+    let b; try { b = await request.json(); } catch(e) { return json({error: 'JSON non valido'}, 400); }
+    const endpoint = String((b && b.endpoint) || '');
+    if(!goodEndpoint(endpoint)) return json({error: 'Indirizzo di notifica non valido'}, 400);
+    const id = 'sera:' + (await subId(endpoint)).slice(5);
+    if(request.method === 'DELETE'){ await env.RICETTARIO.delete(id); return json({ok: true}); }
+    const hour = parseInt(b.hour, 10);
+    if(!(hour >= 18 && hour <= 23)) return json({error: 'Ora non valida'}, 400);
+    await env.RICETTARIO.put(id, JSON.stringify({endpoint, hour, at: new Date().toISOString().slice(0, 10)}), {expirationTtl: PUSH_TTL});
+    return json({ok: true, ora: hour});
+  }
+  if(sub === 'prova-sera' && request.method === 'POST'){
+    /* manda subito la sveglia serale solo a questo telefono (per provare) */
+    let b; try { b = await request.json(); } catch(e) { return json({error: 'JSON non valido'}, 400); }
+    const endpoint = String((b && b.endpoint) || '');
+    if(!goodEndpoint(endpoint)) return json({error: 'Indirizzo di notifica non valido'}, 400);
+    const st = await sendPush(env, endpoint);
+    return json({ok: st < 300, stato: st});
+  }
   if(sub === 'prova' && request.method === 'POST'){
     /* manda subito una sveglia a tutti i telefoni iscritti (per provare) */
     return json({inviati: await runPush(env, true)});
@@ -159,6 +182,30 @@ async function runPush(env, all){
       let v; try { v = JSON.parse((await env.RICETTARIO.get(key.name)) || 'null'); } catch(e) { v = null; }
       if(!v || !v.endpoint) continue;
       if(!all && !(v.dates || []).includes(today)) continue;
+      try {
+        const st = await sendPush(env, v.endpoint);
+        if(st === 404 || st === 410) await env.RICETTARIO.delete(key.name);
+        else if(st < 300) sent++;
+      } catch(e) {}
+    }
+    cursor = page.list_complete ? null : page.cursor;
+  } while(cursor);
+  return sent;
+}
+
+function romeHour(){
+  try { return parseInt(new Date().toLocaleString('en-GB', {timeZone: 'Europe/Rome', hour: '2-digit', hourCycle: 'h23'}), 10); }
+  catch(e) { return (new Date().getUTCHours() + 1) % 24; }
+}
+async function runEvening(env){
+  const hour = romeHour();
+  if(hour < 18 || hour > 23) return 0;
+  let cursor, sent = 0;
+  do {
+    const page = await env.RICETTARIO.list({prefix: 'sera:', cursor});
+    for(const key of page.keys){
+      let v; try { v = JSON.parse((await env.RICETTARIO.get(key.name)) || 'null'); } catch(e) { v = null; }
+      if(!v || !v.endpoint || v.hour !== hour) continue;
       try {
         const st = await sendPush(env, v.endpoint);
         if(st === 404 || st === 410) await env.RICETTARIO.delete(key.name);
@@ -216,6 +263,9 @@ export default {
     return text('Non trovato', 404);
   },
   async scheduled(event, env, ctx){
-    if(env.RICETTARIO) ctx.waitUntil(runPush(env, false));
+    if(!env.RICETTARIO) return;
+    /* "0 * * * *" = ogni ora: promemoria serale di Formichina; l'altro (0 7 * * *) = scadenze della dispensa */
+    if(event && event.cron === '0 * * * *') ctx.waitUntil(runEvening(env));
+    else ctx.waitUntil(runPush(env, false));
   }
 };
