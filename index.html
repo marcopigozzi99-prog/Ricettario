@@ -1203,6 +1203,8 @@ body.timer-active .fab{bottom:calc(var(--tabh) + 14px + var(--timers-count,1) * 
 .hscroll::-webkit-scrollbar{display:none;}
 .mini{flex:none;width:148px;scroll-snap-align:start;border-radius:18px;overflow:hidden;background:var(--card);border:1px solid var(--line);text-align:left;cursor:pointer;padding:0;color:var(--ink);font-family:var(--sans);}
 .mini .mi-art{height:84px;position:relative;display:flex;align-items:center;justify-content:center;}
+.mi-art,.rnum.ricon{position:relative;overflow:hidden;}
+.thumb-ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;}
 .mini .mi-art .ico{width:38px;height:38px;color:var(--cover-ink);opacity:.9;}
 .mini .mi-t{padding:9px 11px 11px;font-size:13px;font-weight:700;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 
@@ -2273,7 +2275,11 @@ function recipeIconName(cnum, title){
 }
 function iconCell(cnum, title){
   var hue = CHAPTER_HUE[cnum] != null ? CHAPTER_HUE[cnum] : 35;
-  return '<div class="rnum ricon" style="--h:'+hue+'">'+ico(recipeIconName(cnum, title))+'</div>';
+  return '<div class="rnum ricon" style="--h:'+hue+'">'+ico(recipeIconName(cnum, title))+thumbImg(title)+'</div>';
+}
+/* foto piccola sopra l'icona: se la foto non c'\u00e8, sparisce e resta l'icona */
+function thumbImg(title){
+  return '<img class="thumb-ph" src="photos/'+photoSlug(title)+'.jpg" alt="" loading="lazy" onerror="this.remove()">';
 }
 /* piccole icone-ingrediente sparse sul segnaposto, scelte dagli ingredienti */
 var GLYPH_RULES = [
@@ -3616,7 +3622,7 @@ function renderHome(){
       recentHtml = '<div class="section-label">Visti di recente</div><div class="hscroll">'+items.map(function(it){
         var hue = CHAPTER_HUE[it.cnum] != null ? CHAPTER_HUE[it.cnum] : 35;
         return '<button class="mini" style="--h:'+hue+'" onclick="nav(\'#/c/'+it.cnum+'/r/'+it.rnum+'\')">'+
-          '<div class="mi-art">'+ico(recipeIconName(it.cnum, it.title))+'</div><div class="mi-t">'+esc(it.title)+'</div></button>';
+          '<div class="mi-art">'+ico(recipeIconName(it.cnum, it.title))+thumbImg(it.title)+'</div><div class="mi-t">'+esc(it.title)+'</div></button>';
       }).join('')+'</div>';
     }
   }
