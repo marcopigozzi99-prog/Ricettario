@@ -1216,6 +1216,11 @@ body.timer-active .fab{bottom:calc(var(--tabh) + 14px + var(--timers-count,1) * 
 .cover .cv-m{font-size:12px;font-weight:700;opacity:.8;}
 .cover:active{transform:scale(.98);}
 .cover.wide{grid-column:1/-1;min-height:96px;}
+.cover.hasphoto,.ccover.hasphoto,html:not(.dark) .covers .cover.hasphoto,html:not(.dark) .ccover.hasphoto{background:linear-gradient(to top,rgba(20,10,4,.82) 0%,rgba(20,10,4,.45) 45%,rgba(20,10,4,.05) 80%),var(--ph) center/cover no-repeat,linear-gradient(150deg,var(--cl1),var(--cl2));color:#fff;border-color:rgba(255,255,255,.1);text-shadow:0 1px 3px rgba(0,0,0,.55);}
+.cover.hasphoto .cv-ic,.ccover.hasphoto .cv-ic{display:none;}
+.cover.hasphoto{min-height:150px;}
+.cover.hasphoto.wide{min-height:120px;}
+.ccover.hasphoto{min-height:190px;}
 .cover.plus{background:var(--card);border:1.5px dashed var(--line);color:var(--ink);box-shadow:none;}
 
 /* copertina capitolo */
@@ -3584,7 +3589,9 @@ var COVER_TITLES = {3:'Primi e pranzi', 7:'Legumi e vegetariano'};
 function coverHtml(cnum, title, meta, wide, numLabel){
   if(COVER_TITLES[cnum]) title = COVER_TITLES[cnum];
   var hue = CHAPTER_HUE[cnum] != null ? CHAPTER_HUE[cnum] : 35;
-  return '<button class="cover'+(wide?' wide':'')+'" style="--h:'+hue+'" onclick="nav(\'#/c/'+cnum+'\')">'+
+  var ph = (cnum>=1 && cnum<=9) ? ' hasphoto' : '';
+  var phs = ph ? ';--ph:url(photos/capitolo-'+cnum+'.jpg)' : '';
+  return '<button class="cover'+(wide?' wide':'')+ph+'" style="--h:'+hue+phs+'" onclick="nav(\'#/c/'+cnum+'\')">'+
     '<span class="cv-ic">'+ico(CHAPTER_ICON[cnum] || 'utensils')+'</span>'+
     '<div class="cv-n">'+numLabel+'</div><div class="cv-t">'+esc(title)+'</div><div class="cv-m">'+esc(meta)+'</div></button>';
 }
@@ -3932,7 +3939,7 @@ function renderChapter(cnum){
     html += '<div class="ccover" style="--h:'+CHAPTER_HUE[900]+'"><span class="cv-ic">'+ico('chef')+'</span><div class="cnum">Solo tue</div><h1>Le mie ricette</h1></div>';
     html += '<div class="formnote">Ricette aggiunte da questo telefono, salvate solo qui. Quando vuoi, esportale e mandamele in chat per inserirle nel libro ufficiale.</div>';
   } else {
-    html += '<div class="ccover" style="--h:'+(CHAPTER_HUE[c.num]!=null?CHAPTER_HUE[c.num]:35)+'"><span class="cv-ic">'+ico(CHAPTER_ICON[c.num]||'utensils')+'</span><div class="cnum">Capitolo '+c.num+'</div><h1>'+esc(c.title)+'</h1></div>';
+    html += '<div class="ccover'+((c.num>=1&&c.num<=9)?' hasphoto':'')+'" style="--h:'+(CHAPTER_HUE[c.num]!=null?CHAPTER_HUE[c.num]:35)+((c.num>=1&&c.num<=9)?';--ph:url(photos/capitolo-'+c.num+'.jpg)':'')+'"><span class="cv-ic">'+ico(CHAPTER_ICON[c.num]||'utensils')+'</span><div class="cnum">Capitolo '+c.num+'</div><h1>'+esc(c.title)+'</h1></div>';
   }
 
   if(c.intro.length){
